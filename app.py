@@ -1,7 +1,7 @@
 """Local web application for 3DPPM. Run: python app.py"""
 from pathlib import Path
 from io import BytesIO
-import base64, json, tempfile, struct
+import base64, json, tempfile, struct, zipfile
 from fastapi import FastAPI, Request, HTTPException
 from fastapi.responses import HTMLResponse, FileResponse, Response
 from starlette.background import BackgroundTask
@@ -10,6 +10,7 @@ from PIL import Image
 import numpy as np
 from engine import Settings, generate, mesh, write_stl, write_3mf
 from printing_calibration import PRINT_MODES
+import cmyk
 
 ROOT=Path(__file__).parent
 app=FastAPI(title='3DPPM')
@@ -37,8 +38,9 @@ def section_indices(y, calibration):
     return ids,centre_ids
 
 
-def compute(opts,data,name,calibration,action,fmt):
-    s=Settings(**opts); x,y,ink,H=generate(s,data,name,calibration)
+def compute(opts,data,name,calibration,action,fmt,prepared=None,output_name=None):
+    s=Settings(**opts)
+    x,y,ink,H=prepared if prepared is not None else generate(s,data,name,calibration)
     z=s.base+s.relief
     if action=='preview':
         gray=np.round(255*(1-np.clip((H-s.base)/s.relief,0,1))).astype('uint8')
@@ -67,20 +69,66 @@ def compute(opts,data,name,calibration,action,fmt):
         (write_3mf if fmt=='3mf' else write_stl)(path,V,F)
     except BaseException:
         path.unlink(missing_ok=True); raise
-    return FileResponse(path,filename=('3DPPM-'+calibration if isinstance(calibration,str) else '3DPPM-calibration' if calibration else '3DPPM-plate')+suffix,media_type='application/octet-stream',background=BackgroundTask(path.unlink,missing_ok=True))
+    return FileResponse(path,filename=(output_name or ('3DPPM-'+calibration if isinstance(calibration,str) else '3DPPM-calibration' if calibration else '3DPPM-plate'))+suffix,media_type='application/octet-stream',background=BackgroundTask(path.unlink,missing_ok=True))
+
+def compute_cmyk(opts,data,name,action,fmt,options,profile):
+    s=Settings(**opts)
+    x,y,plates,info=cmyk.masks(s,data,name,options,profile)
+    channel=options.get('channel','K')
+    if channel not in cmyk.CHANNELS or len(channel)!=1:
+        raise ValueError('Nieznana separacja.')
+    if action=='export-all':
+        suffix='.3mf' if fmt=='3mf' else '.stl'
+        with tempfile.NamedTemporaryFile(suffix='.zip',delete=False) as t:
+            path=Path(t.name)
+        try:
+            with tempfile.TemporaryDirectory() as tmp, zipfile.ZipFile(path,'w',zipfile.ZIP_DEFLATED,compresslevel=3) as archive:
+                manifest=dict(info,width_mm=float(x[-1]),height_mm=float(y[-1]),
+                    nominal_print_z_mm=s.base+s.relief,base_mm=s.base,geometry=opts,channels={})
+                for ch,ink in plates.items():
+                    H=cmyk.channel_heights(s,x,y,ink)
+                    V,F=mesh(H,x,y)
+                    plate=Path(tmp)/('3DPPM-'+ch+suffix)
+                    (write_3mf if fmt=='3mf' else write_stl)(plate,V,F)
+                    archive.write(plate,plate.name)
+                    manifest['channels'][ch]={'ink_nodes':int(ink.sum()),'blank':not bool(ink.any())}
+                    del H,V,F
+                archive.writestr('manifest.json',json.dumps(manifest,indent=2,ensure_ascii=False))
+        except BaseException:
+            path.unlink(missing_ok=True)
+            raise
+        return FileResponse(path,filename='3DPPM-CMYK.zip',media_type='application/zip',
+                            background=BackgroundTask(path.unlink,missing_ok=True))
+    ink=plates[channel]
+    H=cmyk.channel_heights(s,x,y,ink)
+    result=compute(opts,data,name,False,action,fmt,(x,y,ink,H),'3DPPM-'+channel)
+    if action=='preview':
+        result['cmyk']=dict(info,channel=channel,blank=not bool(ink.any()),
+            masks={ch:img64(np.where(mask,0,255).astype('uint8')) for ch,mask in plates.items()},
+            composite=img64(cmyk.composite(plates)))
+    return result
+
 
 @app.post('/generate')
 async def endpoint(request:Request):
     try:
         f=await request.form(); opts=json.loads(f['settings']); mode=f.get('mode','art'); cal=mode if mode in PRINT_MODES else mode=='calibration'; action=f.get('action','preview'); fmt=f.get('format','stl')
-        if mode not in ('art','calibration',*PRINT_MODES): raise ValueError('Nieznany tryb.')
-        if action not in ('preview','export','mesh') or fmt not in ('stl','3mf'): raise ValueError('Nieznana operacja.')
+        if mode not in ('art','cmyk','calibration',*PRINT_MODES): raise ValueError('Nieznany tryb.')
+        if action not in ('preview','export','mesh','export-all') or (action=='export-all' and mode!='cmyk') or fmt not in ('stl','3mf'): raise ValueError('Nieznana operacja.')
         data=None; name=''
         if not cal:
             upload=f.get('file')
             if not upload or not getattr(upload,'filename',None): raise ValueError('Wybierz grafikę.')
             data=await upload.read(30*1024*1024+1); name=upload.filename
             if len(data)>30*1024*1024: raise ValueError('Limit pliku wejściowego: 30 MB.')
+        if mode=='cmyk':
+            options=json.loads(f.get('cmyk','{}'))
+            profile=None
+            icc=f.get('icc')
+            if icc and getattr(icc,'filename',None):
+                profile=await icc.read(8*1024*1024+1)
+                if len(profile)>8*1024*1024: raise ValueError('Limit profilu ICC: 8 MB.')
+            return await run_in_threadpool(compute_cmyk,opts,data,name,action,fmt,options,profile)
         return await run_in_threadpool(compute,opts,data,name,cal,action,fmt)
     except Exception as e:
         raise HTTPException(400,str(e)) from e
