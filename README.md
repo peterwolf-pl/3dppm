@@ -43,3 +43,7 @@ Choose **Arkusz drukarski / pełny** (96 × 60 mm, 0.04 mm default) or one of fo
 - All targets use the same generator, full mesh viewer, STL and 3MF exporters. All ink nodes have common Z. Very narrow features can be undersampled or have zero-area tops; check the diagnostic and print the individual modules to evaluate the smallest features. Full sheet cannot use 0.02 mm with the current 4 million node limit.
 
 First print with adaptation off, then repeat with adaptation on at otherwise identical settings. Compare actual impressions at the same inking and pressure. Nominal tones and dimensions are calibration targets, not guaranteed resin or press results.
+
+## Local settings (v0.4)
+
+The browser automatically stores the last form values in localStorage. Grid step and adaptation are remembered separately for each mode. The factory-reset button restores defaults. Settings are scoped to the browser profile and app origin; artwork uploads and generated meshes are not stored. Clearing browser site data removes the saved settings.
