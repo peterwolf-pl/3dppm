@@ -47,3 +47,12 @@ First print with adaptation off, then repeat with adaptation on at otherwise ide
 ## Local settings (v0.4)
 
 The browser automatically stores the last form values in localStorage. Grid step and adaptation are remembered separately for each mode. The factory-reset button restores defaults. Settings are scoped to the browser profile and app origin; artwork uploads and generated meshes are not stored. Clearing browser site data removes the saved settings.
+
+
+## CMYK plates (v0.5)
+
+Choose **CMYK / cztery matryce**, upload artwork, select AM dot shape and pitch, and choose a channel for cross-section, exact mesh preview and single-plate export. Default screen angles in the impression are C 15°, M 75°, Y 0°, K 45°. Export all four in a ZIP with identical XY extents, a shared nominal printing Z and a manifest of parameters. Optional four shared crosshair marks enlarge the margin to at least 3 mm. Mirroring is applied after screening.
+
+Native CMYK JPEG/TIFF channel values are retained with TAC 400%; PDF/SVG render to RGB (not native PDF separations or spot colors). RGB can be converted by a supplied CMYK output ICC profile, using embedded RGB profile or assumed sRGB and relative colorimetric intent. Without a target ICC, simple adjustable GCR is used. GCR has no effect on native/ICC CMYK. Optional TAC caps the sum of CMY+K by scaling CMY while retaining K. TAC is applied before screening; physical ink coverage requires measurement. An unused channel with marks disabled exports a flat blank base, not a fictional printing surface. The composite is an idealized binary-mask preview, not a color-accurate proof. ICC and source files must be selected again after reopening the app. All numeric controls and selected channel are saved locally.
+
+The same current geometry/sampling limits apply to all plates; small dots, near-solid reverse holes, ink gain, paper stretch and press registration require physical calibration.
