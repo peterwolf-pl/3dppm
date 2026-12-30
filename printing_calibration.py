@@ -98,7 +98,7 @@ def typography(p,family):
             pt=2+row+6*(col%2)
             t=3.15+row*4.45
             p.text(left+.75,t+2.17,str(pt),2.6)
-            p.text(left+5.05,t+2.17,'Ag',pt,family,bold)
+            p.text(left+4.93,t+2.17,'Ag',pt,family,bold)
             p.rect(left+8.45,t+.08,left+11.75,t+4.27)
             p.text(left+10.10,t+2.17,'e',pt,family,bold,reverse=True)
 
