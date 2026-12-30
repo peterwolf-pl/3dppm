@@ -9,6 +9,7 @@ from starlette.concurrency import run_in_threadpool
 from PIL import Image
 import numpy as np
 from engine import Settings, generate, mesh, write_stl, write_3mf
+from printing_calibration import PRINT_MODES
 
 ROOT=Path(__file__).parent
 app=FastAPI(title='3DPPM')
@@ -30,7 +31,7 @@ def img64(a):
 def section_indices(y, calibration):
     """Include actual grid rows through the calibration dot centres."""
     ids=np.linspace(0,len(y)-1,min(80,len(y))).astype(int)
-    centres=[int(round(yc/(y[1]-y[0]))) for yc in (26.25,18.75,11.25,3.75)] if calibration else []
+    centres=[int(round(yc/(y[1]-y[0]))) for yc in (26.25,18.75,11.25,3.75)] if calibration is True else []
     ids=np.unique(np.r_[ids,np.asarray(centres,dtype=int)])
     centre_ids=[int(np.searchsorted(ids,c)) for c in centres]
     return ids,centre_ids
@@ -66,12 +67,13 @@ def compute(opts,data,name,calibration,action,fmt):
         (write_3mf if fmt=='3mf' else write_stl)(path,V,F)
     except BaseException:
         path.unlink(missing_ok=True); raise
-    return FileResponse(path,filename=('3DPPM-calibration' if calibration else '3DPPM-plate')+suffix,media_type='application/octet-stream',background=BackgroundTask(path.unlink,missing_ok=True))
+    return FileResponse(path,filename=('3DPPM-'+calibration if isinstance(calibration,str) else '3DPPM-calibration' if calibration else '3DPPM-plate')+suffix,media_type='application/octet-stream',background=BackgroundTask(path.unlink,missing_ok=True))
 
 @app.post('/generate')
 async def endpoint(request:Request):
     try:
-        f=await request.form(); opts=json.loads(f['settings']); cal=f.get('mode')=='calibration'; action=f.get('action','preview'); fmt=f.get('format','stl')
+        f=await request.form(); opts=json.loads(f['settings']); mode=f.get('mode','art'); cal=mode if mode in PRINT_MODES else mode=='calibration'; action=f.get('action','preview'); fmt=f.get('format','stl')
+        if mode not in ('art','calibration',*PRINT_MODES): raise ValueError('Nieznany tryb.')
         if action not in ('preview','export','mesh') or fmt not in ('stl','3mf'): raise ValueError('Nieznana operacja.')
         data=None; name=''
         if not cal:
