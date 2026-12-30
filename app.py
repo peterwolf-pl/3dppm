@@ -30,7 +30,7 @@ def img64(a):
 def section_indices(y, calibration):
     """Include actual grid rows through the calibration dot centres."""
     ids=np.linspace(0,len(y)-1,min(80,len(y))).astype(int)
-    centres=[int(np.argmin(abs(y-yc))) for yc in (26.25,18.75,11.25,3.75)] if calibration else []
+    centres=[int(round(yc/(y[1]-y[0]))) for yc in (26.25,18.75,11.25,3.75)] if calibration else []
     ids=np.unique(np.r_[ids,np.asarray(centres,dtype=int)])
     centre_ids=[int(np.searchsorted(ids,c)) for c in centres]
     return ids,centre_ids
