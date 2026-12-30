@@ -1,0 +1,6 @@
+.venv/
+__pycache__/
+.pytest_cache/
+*.stl
+*.3mf
+.DS_Store
