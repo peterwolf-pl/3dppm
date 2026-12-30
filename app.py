@@ -1,9 +1,9 @@
 """Local web application for 3DPPM. Run: python app.py"""
 from pathlib import Path
 from io import BytesIO
-import base64, json, tempfile
+import base64, json, tempfile, struct
 from fastapi import FastAPI, Request, HTTPException
-from fastapi.responses import HTMLResponse, FileResponse
+from fastapi.responses import HTMLResponse, FileResponse, Response
 from starlette.background import BackgroundTask
 from starlette.concurrency import run_in_threadpool
 from PIL import Image
@@ -16,6 +16,11 @@ app=FastAPI(title='3DPPM')
 @app.get('/',response_class=HTMLResponse)
 def home():
     return (ROOT/'index.html').read_text(encoding='utf-8')
+
+
+@app.get('/viewer.js')
+def viewer_script():
+    return FileResponse(ROOT/'viewer.js',media_type='application/javascript')
 
 
 def img64(a):
@@ -51,6 +56,10 @@ def compute(opts,data,name,calibration,action,fmt):
           'profiles':H[ids].round(6).tolist(),'centreRows':centre_ids,
           'inkRuns':[np.flatnonzero(np.diff(np.r_[False,ink[i],False])).reshape(-1,2).tolist() for i in ids]}
     V,F=mesh(H,x,y)
+    if action=='mesh':
+        # Same indexed geometry as STL/3MF; little-endian binary, no JSON expansion.
+        header=struct.pack('<IIfff',len(V),len(F),float(x[-1]),float(y[-1]),z)
+        return Response(header+V.astype('<f4',copy=False).tobytes()+F.astype('<u4',copy=False).tobytes(),media_type='application/octet-stream')
     suffix='.3mf' if fmt=='3mf' else '.stl'
     with tempfile.NamedTemporaryFile(suffix=suffix,delete=False) as t: path=Path(t.name)
     try:
@@ -63,7 +72,7 @@ def compute(opts,data,name,calibration,action,fmt):
 async def endpoint(request:Request):
     try:
         f=await request.form(); opts=json.loads(f['settings']); cal=f.get('mode')=='calibration'; action=f.get('action','preview'); fmt=f.get('format','stl')
-        if action not in ('preview','export') or fmt not in ('stl','3mf'): raise ValueError('Nieznana operacja.')
+        if action not in ('preview','export','mesh') or fmt not in ('stl','3mf'): raise ValueError('Nieznana operacja.')
         data=None; name=''
         if not cal:
             upload=f.get('file')
