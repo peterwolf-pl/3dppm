@@ -2,7 +2,7 @@
 (() => {
   const canvas=document.getElementById('plate3d'), status=document.getElementById('viewStatus');
   const gl=canvas.getContext('webgl2',{antialias:true,alpha:false});
-  let model=null,program=null,buffers=[],yaw=-0.55,elev=0.67,zoom=1,pan=[0,0],drag=null,highlight=true;
+  let model=null,program=null,buffers=[],yaw=-0.55,elev=0.67,zoom=1,pan=[0,0],drag=null,highlight=document.getElementById('viewInk').checked;
   const fail=msg=>{status.textContent=msg;throw Error(msg)};
   if(!gl){status.textContent='WebGL2 niedostępny w tej przeglądarce.';return}
   function shader(type,src){
