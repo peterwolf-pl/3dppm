@@ -22,14 +22,22 @@ def img64(a):
     im=Image.fromarray(a[::-1]); im.thumbnail((1200,850)); buf=BytesIO(); im.save(buf,format='PNG'); return 'data:image/png;base64,'+base64.b64encode(buf.getvalue()).decode()
 
 
+def section_indices(y, calibration):
+    """Include actual grid rows through the calibration dot centres."""
+    ids=np.linspace(0,len(y)-1,min(80,len(y))).astype(int)
+    centres=[int(np.argmin(abs(y-yc))) for yc in (26.25,18.75,11.25,3.75)] if calibration else []
+    ids=np.unique(np.r_[ids,np.asarray(centres,dtype=int)])
+    centre_ids=[int(np.searchsorted(ids,c)) for c in centres]
+    return ids,centre_ids
+
+
 def compute(opts,data,name,calibration,action,fmt):
     s=Settings(**opts); x,y,ink,H=generate(s,data,name,calibration)
     z=s.base+s.relief
     if action=='preview':
         gray=np.round(255*(1-np.clip((H-s.base)/s.relief,0,1))).astype('uint8')
-        # Cross-section at sampled row selected in client from a set of 80 profiles.
-        ids=np.unique(np.linspace(0,len(y)-1,min(80,len(y))).astype(int))
-        xs=np.unique(np.linspace(0,len(x)-1,min(1000,len(x))).astype(int))
+        # Never decimate X: a narrow ink plateau can disappear between samples.
+        ids,centre_ids=section_indices(y,calibration)
         # Check whether each ink node is part of at least one fully ink triangle on the grid.
         a,b,c,d=ink[:-1,:-1],ink[:-1,1:],ink[1:,:-1],ink[1:,1:]
         f1=a&b&c; f2=b&c&d
@@ -39,7 +47,9 @@ def compute(opts,data,name,calibration,action,fmt):
         return {'mask':img64(np.where(ink,0,255).astype('uint8')),'depth':img64(gray),
           'width':float(x[-1]),'height':float(y[-1]),'z':z,'stepX':float(x[1]-x[0]),'stepY':float(y[1]-y[0]),
           'inkNodes':int(ink.sum()),'uncoveredNodes':missing,'nearNodes':near,'nodes':int(ink.size),
-          'x':x[xs].round(5).tolist(),'y':y[ids].round(5).tolist(),'profiles':H[np.ix_(ids,xs)].round(5).tolist()}
+          'x':x.round(8).tolist(),'y':y[ids].round(8).tolist(),
+          'profiles':H[ids].round(6).tolist(),'centreRows':centre_ids,
+          'inkRuns':[np.flatnonzero(np.diff(np.r_[False,ink[i],False])).reshape(-1,2).tolist() for i in ids]}
     V,F=mesh(H,x,y)
     suffix='.3mf' if fmt=='3mf' else '.stl'
     with tempfile.NamedTemporaryFile(suffix=suffix,delete=False) as t: path=Path(t.name)
