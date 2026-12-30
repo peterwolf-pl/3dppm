@@ -31,3 +31,15 @@ All ink-bearing top vertices have exactly the same Z = base + maximum relief. Th
 With base 1.5 mm and maximum relief 1.0 mm: common printing Z = 2.5 mm. Top to bottom (viewed from printing side, nonmirrored calibration) relief depths: 0.25, 0.50, 0.75, 1.00 mm. Each row repeats left to right nine nominal line widths in mm: 0.04, 0.06, 0.08, 0.10, 0.16, 0.20, 0.30, 0.50, 0.80. Then three groups of four raster patches: circle, square, diamond, each with nominal point widths 0.08, 0.12, 0.20, 0.36 mm, pitch 0.64 mm. The diamond width is corner-to-corner. Sampling may change the realized sizes.
 
 First use adaptation OFF to isolate nominal relief depth. Repeat with adaptation ON to evaluate raised local supports. The top plane must remain constant in both tests. Record resin, orientation, exposure, layer height, washing, post-cure, line/dot dimensions before/after, inking, impression and durability. Supports must never contact the printing face; use the slicer to evaluate orientation, flatness, peel forces, and exposure. Follow resin manufacturer's handling and curing instructions. Do not assume the nominal LCD pixel pitch guarantees a printable minimum.
+
+
+## Press calibration presets (v0.3)
+
+Choose **Arkusz drukarski / pełny** (96 × 60 mm, 0.04 mm default) or one of four 48 × 30 mm modules (0.02 mm default):
+- Sans and serif typography: Regular and Bold, every integer size 2–13 PostScript points (1 pt = 25.4/72 mm). Positive Ag and reverse e in the same point size. Uses installed scalable DejaVu, Liberation, Arial or Times New Roman fonts; actual family is printed in the heading. Install the same fonts on all systems for repeatable comparison.
+- Lines and relief: nominal positive vertical, horizontal and 45° rules and reverse rules 0.02–0.80 mm, dots and reverse holes 0.04–0.80 mm. Four repeated targets at 25/50/75/100% of the maximum relief, raised from below.
+- Raster: stepped 0–100% coverage at 10% intervals and continuous ramps, circle/square/diamond/line at 50 LPI/45°. Nine 50% circle patches at 35/50/65 LPI × 0/15/45°, plus radial gradient.
+- Mirror on by default for press targets, including their labels and matching relief fields. Turn off to inspect the readable artwork before printing.
+- All targets use the same generator, full mesh viewer, STL and 3MF exporters. All ink nodes have common Z. Very narrow features can be undersampled or have zero-area tops; check the diagnostic and print the individual modules to evaluate the smallest features. Full sheet cannot use 0.02 mm with the current 4 million node limit.
+
+First print with adaptation off, then repeat with adaptation on at otherwise identical settings. Compare actual impressions at the same inking and pressure. Nominal tones and dimensions are calibration targets, not guaranteed resin or press results.
