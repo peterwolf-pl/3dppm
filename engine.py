@@ -230,7 +230,10 @@ def write_3mf(path,V,F):
 
 
 def generate(s,data=None,filename='',test=False):
-    if test: x,y,ink,local,floor=calibration(s)
+    if isinstance(test,str) and test.startswith('print-'):
+        from printing_calibration import printing_calibration
+        x,y,ink,local,floor=printing_calibration(s,test)
+    elif test: x,y,ink,local,floor=calibration(s)
     else: x,y,ink=load_art(data,filename,s); local=floor=None
     H=heights(ink,x,y,s,local,floor)
     return x,y,ink,H
