@@ -52,7 +52,7 @@ def grid(w,h,step):
     return np.linspace(0,w,nx),np.linspace(0,h,ny)
 
 
-def load_art(data: bytes, filename: str, s: Settings):
+def read_art_image(data: bytes, filename: str, s: Settings):
     s.validate()
     suffix=Path(filename).suffix.lower()
     if suffix == '.svg':
@@ -74,6 +74,11 @@ def load_art(data: bytes, filename: str, s: Settings):
         im=ImageOps.exif_transpose(Image.open(BytesIO(data)))
         h=s.width*im.height/im.width
         x,y=grid(s.width+2*s.margin,h+2*s.margin,s.step)
+    return x,y,h,im
+
+
+def load_art(data: bytes, filename: str, s: Settings):
+    x,y,h,im=read_art_image(data,filename,s)
     rgba=im.convert('RGBA'); white=Image.new('RGBA',rgba.size,'white'); white.alpha_composite(rgba)
     gray=np.asarray(white.convert('L').resize((max(2,round(s.width/(x[1]-x[0]))),max(2,round(h/(y[1]-y[0]))))),dtype=np.float32)
     darkness=1-gray[::-1]/255.0
