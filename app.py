@@ -1,7 +1,7 @@
 """Local web application for 3DPPM. Run: python app.py"""
 from pathlib import Path
 from io import BytesIO
-import base64, json, tempfile, struct, zipfile
+import base64, json, tempfile, struct, zipfile, shutil, time, uuid, re, logging
 from fastapi import FastAPI, Request, HTTPException
 from fastapi.responses import HTMLResponse, FileResponse, Response
 from starlette.background import BackgroundTask
@@ -14,6 +14,9 @@ import cmyk
 
 ROOT=Path(__file__).parent
 app=FastAPI(title='3DPPM')
+DOWNLOADS=tempfile.TemporaryDirectory(prefix='3dppm-downloads-')
+DOWNLOAD_TTL=3600
+log=logging.getLogger('uvicorn.error')
 
 @app.get('/',response_class=HTMLResponse)
 def home():
@@ -71,13 +74,46 @@ def compute(opts,data,name,calibration,action,fmt,prepared=None,output_name=None
         path.unlink(missing_ok=True); raise
     return FileResponse(path,filename=(output_name or ('3DPPM-'+calibration if isinstance(calibration,str) else '3DPPM-calibration' if calibration else '3DPPM-plate'))+suffix,media_type='application/octet-stream',background=BackgroundTask(path.unlink,missing_ok=True))
 
+def publish_archive(response):
+    """Offer a normal browser download without buffering the archive in JS."""
+    folder=Path(DOWNLOADS.name)
+    now=time.time()
+    for old in folder.glob('*.zip'):
+        try:
+            if now-old.stat().st_mtime>DOWNLOAD_TTL: old.unlink(missing_ok=True)
+        except OSError:
+            pass
+    token=uuid.uuid4().hex
+    source=Path(response.path)
+    target=folder/(token+'.zip')
+    try:
+        shutil.move(str(source),str(target))
+        target.touch()
+    except BaseException:
+        source.unlink(missing_ok=True)
+        target.unlink(missing_ok=True)
+        raise
+    return {'download':'/download/'+token,'filename':'3DPPM-CMYK.zip','bytes':target.stat().st_size}
+
+
+@app.get('/download/{token}')
+def download_archive(token:str):
+    if not re.fullmatch(r'[0-9a-f]{32}',token):
+        raise HTTPException(404,'Nieprawidłowy identyfikator archiwum.')
+    path=Path(DOWNLOADS.name)/(token+'.zip')
+    if not path.is_file() or time.time()-path.stat().st_mtime>DOWNLOAD_TTL:
+        raise HTTPException(404,'Archiwum wygasło. Wygeneruj je ponownie.')
+    return FileResponse(path,filename='3DPPM-CMYK.zip',media_type='application/zip',
+                        headers={'Cache-Control':'no-store'})
+
+
 def compute_cmyk(opts,data,name,action,fmt,options,profile):
     s=Settings(**opts)
     x,y,plates,info=cmyk.masks(s,data,name,options,profile)
     channel=options.get('channel','K')
     if channel not in cmyk.CHANNELS or len(channel)!=1:
         raise ValueError('Nieznana separacja.')
-    if action=='export-all':
+    if action in ('export-all','export-all-download'):
         suffix='.3mf' if fmt=='3mf' else '.stl'
         with tempfile.NamedTemporaryFile(suffix='.zip',delete=False) as t:
             path=Path(t.name)
@@ -86,19 +122,25 @@ def compute_cmyk(opts,data,name,action,fmt,options,profile):
                 manifest=dict(info,width_mm=float(x[-1]),height_mm=float(y[-1]),
                     nominal_print_z_mm=s.base+s.relief,base_mm=s.base,geometry=opts,channels={})
                 for ch,ink in plates.items():
-                    H=cmyk.channel_heights(s,x,y,ink)
-                    V,F=mesh(H,x,y)
+                    log.info('CMYK export: generating %s (%d grid nodes)',ch,ink.size)
+                    try:
+                        H=cmyk.channel_heights(s,x,y,ink)
+                        V,F=mesh(H,x,y)
+                    except Exception as e:
+                        raise ValueError(f'Separacja {ch}: {e}') from e
                     plate=Path(tmp)/('3DPPM-'+ch+suffix)
                     (write_3mf if fmt=='3mf' else write_stl)(plate,V,F)
-                    archive.write(plate,plate.name)
+                    archive.write(plate,plate.name,compress_type=zipfile.ZIP_STORED if fmt=='3mf' else zipfile.ZIP_DEFLATED)
+                    plate.unlink()
                     manifest['channels'][ch]={'ink_nodes':int(ink.sum()),'blank':not bool(ink.any())}
                     del H,V,F
                 archive.writestr('manifest.json',json.dumps(manifest,indent=2,ensure_ascii=False))
         except BaseException:
             path.unlink(missing_ok=True)
             raise
-        return FileResponse(path,filename='3DPPM-CMYK.zip',media_type='application/zip',
+        response=FileResponse(path,filename='3DPPM-CMYK.zip',media_type='application/zip',
                             background=BackgroundTask(path.unlink,missing_ok=True))
+        return publish_archive(response) if action=='export-all-download' else response
     ink=plates[channel]
     H=cmyk.channel_heights(s,x,y,ink)
     result=compute(opts,data,name,False,action,fmt,(x,y,ink,H),'3DPPM-'+channel)
@@ -114,7 +156,7 @@ async def endpoint(request:Request):
     try:
         f=await request.form(); opts=json.loads(f['settings']); mode=f.get('mode','art'); cal=mode if mode in PRINT_MODES else mode=='calibration'; action=f.get('action','preview'); fmt=f.get('format','stl')
         if mode not in ('art','cmyk','calibration',*PRINT_MODES): raise ValueError('Nieznany tryb.')
-        if action not in ('preview','export','mesh','export-all') or (action=='export-all' and mode!='cmyk') or fmt not in ('stl','3mf'): raise ValueError('Nieznana operacja.')
+        if action not in ('preview','export','mesh','export-all','export-all-download') or (action in ('export-all','export-all-download') and mode!='cmyk') or fmt not in ('stl','3mf'): raise ValueError('Nieznana operacja.')
         data=None; name=''
         if not cal:
             upload=f.get('file')
@@ -131,7 +173,8 @@ async def endpoint(request:Request):
             return await run_in_threadpool(compute_cmyk,opts,data,name,action,fmt,options,profile)
         return await run_in_threadpool(compute,opts,data,name,cal,action,fmt)
     except Exception as e:
-        raise HTTPException(400,str(e)) from e
+        log.exception('3DPPM generation failed')
+        raise HTTPException(400,str(e) or type(e).__name__) from e
 
 if __name__=='__main__':
     import uvicorn
