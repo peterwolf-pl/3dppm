@@ -190,24 +190,30 @@ def mesh(H,x,y):
     counts=np.array([len(r) for r in rows]); offsets=np.r_[0,np.cumsum(counts)]
     vertices=np.empty((offsets[-1],3),np.float32)
     for i,r in enumerate(rows): vertices[offsets[i]:offsets[i+1]]=np.column_stack((x[r],np.full(len(r),y[i]),H[i,r]))
-    faces=[]
+    # Allocate packed indices once, avoiding millions of Python tuples/integers.
+    boundary=np.r_[np.arange(offsets[0],offsets[1]),offsets[2:]-1,np.arange(offsets[-1]-2,offsets[-2]-1,-1),offsets[1:-2][::-1]].astype(np.int32)
+    top_count=int(2*offsets[-1]-counts[0]-counts[-1]-2*(ny-1))
+    faces=np.empty((top_count+3*len(boundary),3),np.int32)
+    cursor=0
     for i in range(ny-1):
-        a,b=rows[i],rows[i+1]; u=v=0; A=int(offsets[i]); B=int(offsets[i+1])
-        while u<len(a)-1 or v<len(b)-1:
-            if v==len(b)-1 or (u<len(a)-1 and a[u+1]<=b[v+1]):
-                faces.append((A+u,A+u+1,B+v)); u+=1
-            else:
-                faces.append((A+u,B+v+1,B+v)); v+=1
-    boundary=np.r_[np.arange(offsets[0],offsets[1]),offsets[2:]-1,np.arange(offsets[-1]-2,offsets[-2]-1,-1),offsets[1:-2][::-1]].astype(np.int64)
-    # Counterclockwise perimeter, with exactly one instance of each corner.
-    # Left side starts at penultimate row; bottom and top corners already included.
+        a,b=rows[i],rows[i+1]; A=int(offsets[i]); B=int(offsets[i+1])
+        u=np.arange(len(a)-1,dtype=np.int32); v=np.arange(len(b)-1,dtype=np.int32)
+        # Match the original zipper triangulation, with A advancing first on ties.
+        vb=np.searchsorted(b[1:],a[1:],side='left')
+        ua=np.searchsorted(a[1:],b[1:],side='right')
+        faces[cursor+u+vb]=np.column_stack((A+u,A+u+1,B+vb))
+        faces[cursor+v+ua]=np.column_stack((A+ua,B+v+1,B+v))
+        cursor+=len(u)+len(v)
     n=len(vertices); bot=vertices[boundary].copy(); bot[:,2]=0
     center=np.array([[x[-1]/2,y[-1]/2,0]],np.float32)
     vertices=np.vstack((vertices,bot,center)); end=len(vertices)-1
-    for j,a in enumerate(boundary):
-        k=(j+1)%len(boundary); b=boundary[k]; c=n+j; d=n+k
-        faces.extend(((b,a,c),(b,c,d),(end,d,c)))
-    return vertices,np.asarray(faces,dtype=np.int32)
+    j=np.arange(len(boundary),dtype=np.int32)
+    k=(j+1)%len(boundary); a=boundary; b=boundary[k]; c=n+j; d=n+k
+    faces[cursor::3]=np.column_stack((b,a,c))
+    faces[cursor+1::3]=np.column_stack((b,c,d))
+    faces[cursor+2::3]=np.column_stack((np.full(len(j),end,dtype=np.int32),d,c))
+    return vertices,faces
+
 
 
 def write_stl(path,V,F):
