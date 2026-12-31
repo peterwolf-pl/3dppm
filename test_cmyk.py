@@ -69,3 +69,34 @@ def test_four_plate_archive():
     finally:
         from pathlib import Path
         Path(response.path).unlink(missing_ok=True)
+
+
+def test_http_zip_download_both_formats():
+    from fastapi.testclient import TestClient
+    from app import app, DOWNLOADS
+    from pathlib import Path
+    client=TestClient(app)
+    s=Settings(width=4,step=.1,screen='circle',adaptive=False,mirror=False)
+    for fmt in ('stl','3mf'):
+        r=client.post('/generate',data={'mode':'cmyk','action':'export-all-download','format':fmt,
+            'settings':json.dumps(vars(s)),'cmyk':json.dumps({'marks':False})},
+            files={'file':('cyan.png',png((0,255,255)),'image/png')})
+        assert r.status_code==200,r.text
+        info=r.json()
+        try:
+            d=client.get(info['download'])
+            assert d.status_code==200
+            assert d.headers['content-type']=='application/zip'
+            assert '3DPPM-CMYK.zip' in d.headers['content-disposition']
+            assert len(d.content)==info['bytes']
+            with zipfile.ZipFile(BytesIO(d.content)) as z:
+                assert z.testzip() is None
+                assert set(z.namelist())=={f'3DPPM-{ch}.{fmt}' for ch in 'CMYK'}|{'manifest.json'}
+                if fmt=='3mf':
+                    with zipfile.ZipFile(BytesIO(z.read('3DPPM-C.3mf'))) as plate:
+                        assert plate.testzip() is None
+                        assert '3D/3dmodel.model' in plate.namelist()
+            assert client.get(info['download']).status_code==200
+        finally:
+            (Path(DOWNLOADS.name)/(info['download'].split('/')[-1]+'.zip')).unlink(missing_ok=True)
+    assert client.get('/download/not-a-token').status_code==404
