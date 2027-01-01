@@ -75,3 +75,14 @@ Production references:
 - Ditom, Photopolymer Plates for Embossing: matching profiles with more open female die depending on paper.
 
 Measure actual caliper in mm; grammage alone does not specify caliper. Test on the intended stock with low force and safe guarding, inspect cracking and incomplete details, then adjust depth, bevel, clearance and rounding. Printed resin tooling has no established force rating or qualified service life; do not assume equivalence to brass, steel or industrial resin counters.
+
+
+## Modular letterpress type tiles (v0.7)
+
+Open **Czcionki modularne / Type Tiles**. Enter a set of Unicode characters, choose serif/sans Regular/Bold or upload a TTF/OTF font, and enter a physical PostScript point size (2–120 pt, 1 pt = 25.4/72 mm). Font glyphs are rendered at 100 samples/mm, then sampled onto the selected geometry grid. The font size is not shrunk to fit. Complex shaped scripts, ligatures and separate combining marks are outside this single-character workflow; the selected font must contain the requested glyphs.
+
+The generator uses an 8 mm stud pitch and an outer body dimension of 8N − 0.2 mm. These nominal dimensions follow common LDraw/System conventions; the circular underside pockets are an independently designed, simplified attachment, not a copy of an official tile. Default body 3.2 mm, pocket diameter 4.9 mm, pocket depth 1.8 mm and entry bevel 0.12 mm are adjustable starting assumptions for resin fit testing. Alternatively generate a flat underside. All tiles share one row count and baseline within a generated type case. Width is individually quantized to the next sufficient number of columns based on the glyph bounding box, advance and minimum support margin. Rows/columns can be forced larger, but not smaller than required. This is modular spacing, not conventional proportional metal type spacing or kerning.
+
+Mirrored printing faces all share nominal Z = body + relief. Adaptive supports remain below the face. Spaces generate a blank tile. The archive contains one file per distinct character and a manifest with required quantity, codepoint, tile size, baseline and settings. Print copies according to the manifest. The same 4-million-node limit applies to each tile. Settings persist separately from other modules; uploaded font files must be selected again. Test actual socket fit and type height after curing and assembly, and do not assume resin tiles are qualified for press loading. No affiliation with LEGO.
+
+Dimensions references: Brick Builder's Handbook, Introduction to the LEGO System; LDraw unit conventions (20 LDU per stud pitch, about 8 mm).
