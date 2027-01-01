@@ -283,7 +283,7 @@ def compute_type_tiles(opts,font_data,action,fmt,selected):
         return dict(info,glyphs=records,selected=record['code'],
             mask=img64(np.where(ink,0,255).astype('uint8')),heightMap=img64(gray),socketMap=img64(socket),
             blank=not bool(ink.any()),inkNodes=int(ink.sum()))
-    V,F=mesh(H,x,y,bottom=bottom if s.mounting=='socket' else None)
+    V,F=mesh(H,x,y,bottom=bottom if s.mounting!='flat' else None)
     if action=='mesh':
         return Response(struct.pack('<IIfff',len(V),len(F),float(x[-1]),float(y[-1]),float(V[:,2].max()))
             +V.astype('<f4',copy=False).tobytes()+F.astype('<u4',copy=False).tobytes(),
