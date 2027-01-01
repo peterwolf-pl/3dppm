@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="pl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>3DPPM / Suchy tłok</title>
+<style>
+:root{color-scheme:dark;--bg:#111314;--panel:#1b1e20;--line:#34393d;--muted:#a2aab0;--accent:#a9e3b2}*{box-sizing:border-box}body{margin:0;background:var(--bg);color:#e8e9e9;font:14px/1.5 system-ui,sans-serif}header{padding:18px 26px;border-bottom:1px solid var(--line);display:flex;align-items:center;justify-content:space-between;gap:12px}h1{font-size:21px;margin:0}a{color:var(--accent)}.layout{display:grid;grid-template-columns:340px minmax(0,1fr);min-height:calc(100vh - 70px)}aside,main{padding:16px;display:grid;gap:14px;align-content:start}aside{border-right:1px solid var(--line)}section{border:1px solid var(--line);border-radius:8px;background:var(--panel);padding:14px}h2{font-size:13px;font-weight:650;margin:0 0 12px;letter-spacing:.5px}label{display:grid;gap:4px;color:var(--muted);font-size:12px}input,select,button{font:inherit;border:1px solid var(--line);background:#101213;color:#eee;border-radius:5px;padding:8px;width:100%}input[type=checkbox]{width:auto;accent-color:var(--accent)}.check{display:flex;align-items:center;gap:8px}button{cursor:pointer;font-weight:600}button.primary{background:var(--accent);color:#111;border-color:var(--accent)}button:disabled{opacity:.5;cursor:wait}.fields,.actions,.previews,.stats{display:grid;grid-template-columns:1fr 1fr;gap:10px}.stats{grid-template-columns:repeat(3,1fr)}.metric{font-size:22px;font-variant-numeric:tabular-nums;font-weight:600}.full{grid-column:1/-1}.muted{color:var(--muted);font-size:12px}.warn{color:#f2c68d}.image{background:#272b2e;display:grid;place-items:center;min-height:140px;border-radius:4px;overflow:hidden}img{max-width:100%;display:block;max-height:300px;object-fit:contain}canvas{width:100%;display:block;background:#111314;border-radius:4px}#msg{white-space:pre-wrap;color:var(--accent)}[hidden]{display:none!important}@media(max-width:850px){.layout{grid-template-columns:1fr}aside{border:0}}@media(max-width:540px){.previews,.stats{grid-template-columns:1fr}}
+</style></head><body>
+<header><div><h1>3DPPM / Suchy tłok</h1><small class="muted">MATCHED DIES • 0.6</small></div><a href="/">← Matryce drukarskie</a></header>
+<div class="layout"><aside>
+<section><h2>01 / GRAFIKA</h2><label>SVG / PDF / PNG / JPG / TIFF / WEBP<input id="file" type="file" accept=".svg,.pdf,.png,.jpg,.jpeg,.tif,.tiff,.webp,.bmp"></label><div class="fields" style="margin-top:10px"><label>Szerokość grafiki [mm]<input id="width" type="number" value="30" min="1" max="302" step=".1"></label><label>Margines [mm]<input id="margin" type="number" value="3" min="1" max="30" step=".1"></label><label>Krok XY [mm]<input id="step" type="number" value=".025" min=".01" max=".25" step=".005"></label><label>Próg czerni 0–1<input id="threshold" type="number" value=".5" min="0" max="1" step=".05"></label><label class="full">Efekt od strony oglądania<select id="effect"><option value="emboss">Tłoczenie wypukłe (emboss)</option><option value="deboss">Tłoczenie wklęsłe (deboss)</option></select></label><label class="check full"><input id="mirror" type="checkbox"> Odwróć wzór na gotowym papierze</label></div><p class="muted">Czerń określa obrys otworu matrycy. Górna część zostanie automatycznie odbita lustrzanie. SVG i pierwsza strona PDF są próbkowane do siatki.</p></section>
+<section><h2>02 / GEOMETRIA TŁOKA</h2><div class="fields"><label>Wysokość tłoka [mm]<input id="depth" type="number" value=".4" min=".05" max="3" step=".05"></label><label>Skos względem XY [°]<input id="bevel" type="number" value="45" min="15" max="75" step="1"></label><label>Łagodne przejście XY [mm]<input id="rounding" type="number" value=".08" min="0" max="1" step=".01"></label><label>Grubość papieru [mm]<input id="paper" type="number" value=".25" min=".03" max="2" step=".01"></label><label>Dodatkowy luz [mm]<input id="allowance" type="number" value=".03" min="0" max=".5" step=".01"></label><label>Grubość po ściśnięciu [%]<input id="compression" type="number" value="100" min="50" max="100" step="1"></label><label>Dno matrycy [mm]<input id="female_base" type="number" value="2" min=".5" max="20" step=".1"></label><label>Podstawa patrycy [mm]<input id="male_base" type="number" value="2" min=".5" max="20" step=".1"></label></div><p class="muted">Luz = zmierzona grubość papieru × współczynnik ściśnięcia + zapas. Domyślnie bez założenia ściskania papieru. Wąskie detale mogą być płytsze.</p></section>
+<section><h2>03 / PODGLĄD I EKSPORT</h2><div class="fields"><label class="full">Część<select id="part"><option value="female">Matryca / wklęsła</option><option value="male">Patryca / wypukła</option></select></label><label class="full">Format<select id="format"><option value="stl">STL binarny</option><option value="3mf">3MF</option></select></label></div><div class="actions" style="margin-top:10px"><button id="preview">Podgląd pary</button><button id="viewGenerate">Podgląd 3D</button><button id="export">Eksport części</button><button id="exportPair" class="primary">Eksport pary ZIP</button></div><p id="ready" hidden><a id="download" download="3DPPM-emboss.zip">Pobierz gotowy ZIP</a> <span id="size" class="muted"></span></p><p id="msg" role="status">Gotowy.</p><p id="saved" class="muted">Ustawienia zapisywane lokalnie.</p><button id="reset">Ustawienia fabryczne</button></section>
+<section><p class="warn">Prototypy do prób. Nie ustalono dopuszczalnej siły docisku żywicy. Zacznij od niewielkiego obciążenia, zabezpiecz prasę, skontroluj papier i narzędzia. Pęknięte narzędzia wycofaj z użycia.</p></section>
+</aside><main>
+<div class="stats"><section><div class="muted">Luz nominalny</div><div class="metric" id="gap">0.280 mm</div></section><section><div class="muted">Głębokość rzeczywista</div><div class="metric" id="actual">–</div></section><section><div class="muted">Wysokość patrycy</div><div class="metric" id="counterHeight">–</div></section></div>
+<section><h2>PRZEKRÓJ ZESTAWU PO ZŁOŻENIU</h2><canvas id="profile" style="height:260px"></canvas><div class="fields"><label class="full">Pozycja Y<input id="slice" type="range" min="0" max="0" value="0"></label><label>Powiększenie X<input id="zoom" type="range" min="1" max="40" value="1"></label><label>Przesunięcie X<input id="pan" type="range" min="0" max="1000" value="500"></label></div><p id="sectionInfo" class="muted">Wygeneruj podgląd pary.</p><p class="muted">Niebieski: matryca. Zielony: patryca. Żółty: wolna przestrzeń na papier. Skala Z powiększona niezależnie od X. W deboss matryca jest na dole.</p></section>
+<div class="previews"><section><h2>MATRYCA / GŁĘBOKOŚĆ</h2><div class="image"><img id="femaleMap" alt="Mapa zagłębień"></div><p class="muted">Jasne = głębiej.</p></section><section><h2>PATRYCA / WYSOKOŚĆ</h2><div class="image"><img id="maleMap" alt="Mapa wysokości patrycy"></div><p class="muted">Ciemne = wyżej. Mapy w orientacji złożenia.</p></section></div>
+<section><h2>MODEL 3D / WYBRANA CZĘŚĆ</h2><canvas id="plate3d" style="height:430px;cursor:grab"></canvas><div class="actions" style="margin-top:8px"><button id="viewReset">Resetuj widok</button><button id="viewTop">Z góry</button><button id="viewSide">Z boku</button><label class="check"><input id="viewInk" type="checkbox"> Zaznacz najwyższy poziom</label></div><p class="muted" id="viewStatus">Wygeneruj podgląd 3D. Przeciągnij: obrót; kółko: zoom; Shift + przeciągnij: przesunięcie.</p></section>
+<section><h2>DIAGNOSTYKA</h2><p id="diag" class="muted">Brak danych.</p><p class="muted">Szczelina normalna jest obliczana konserwatywnym offsetem profilu przed triangulacją. Siatka i tolerancje drukarki mogą zmienić rzeczywiste dopasowanie. Zmierz wydrukowaną parę i wykonaj próbę na konkretnym papierze.</p></section>
+</main></div>
+<script>
+const $=id=>document.getElementById(id);
+const numbers=['width','margin','step','threshold','depth','bevel','rounding','paper','allowance','compression','female_base','male_base'];
+const ids=[...numbers,'effect','mirror','part','format','viewInk','zoom','pan'];
+const key='3dppm.emboss.v1';
+const read=id=>$(id).type==='checkbox'?$(id).checked:$(id).value;
+const defaults=Object.fromEntries(ids.map(id=>[id,read(id)]));
+let result=null,busy=false;
+function apply(values){
+ for(const id of ids){
+  const el=$(id),v=values[id];
+  if(el.type==='checkbox'){if(typeof v==='boolean')el.checked=v}
+  else if(el.tagName==='SELECT'){if(Array.from(el.options).some(o=>o.value===v))el.value=v}
+  else if(typeof v==='string'&&v.trim()&&Number.isFinite(Number(v))&&Number(v)>=Number(el.min)&&Number(v)<=Number(el.max))el.value=v;
+ }
+}
+function settings(){return Object.fromEntries([...numbers.map(id=>[id,Number($(id).value)]),['effect',$('effect').value],['mirror',$('mirror').checked]])}
+function refresh(){const s=settings();$('gap').textContent=(s.paper*s.compression/100+s.allowance).toFixed(3)+' mm'}
+function save(){try{if(numbers.some(id=>!$(id).value||!$(id).checkValidity()))return;localStorage.setItem(key,JSON.stringify(Object.fromEntries(ids.map(id=>[id,read(id)]))));$('saved').textContent='Zapisano ustawienia.'}catch(e){$('saved').textContent='Zapis lokalny niedostępny.'}}
+try{const stored=JSON.parse(localStorage.getItem(key)||'null');if(stored){apply(stored);$('saved').textContent='Przywrócono ostatnie ustawienia.'}}catch(e){}
+refresh();
+for(const id of ids)$(id).addEventListener($(id).type==='checkbox'||$(id).tagName==='SELECT'?'change':'input',()=>{refresh();save();if(id==='zoom'||id==='pan')plot();else if(numbers.includes(id)||id==='effect'||id==='mirror')$('msg').textContent='Zmieniono parametry. Wygeneruj aktualny podgląd.'});
+$('reset').onclick=()=>{if(confirm('Przywrócić ustawienia fabryczne?')){apply(defaults);refresh();save();plot();$('viewInk').dispatchEvent(new Event('change'));$('msg').textContent='Przywrócono ustawienia. Wygeneruj podgląd.'}};
+function plot(){
+ if(!result)return;
+ const canvas=$('profile'),w=canvas.clientWidth,h=260,dpr=devicePixelRatio||1;canvas.width=w*dpr;canvas.height=h*dpr;
+ const c=canvas.getContext('2d');c.scale(dpr,dpr);
+ const i=Number($('slice').value),D=result.femaleProfiles[i],M=result.maleProfiles[i],xs=result.x,g=result.gap_mm;
+ const span=result.width_mm/Number($('zoom').value),left=(result.width_mm-span)*Number($('pan').value)/1000;
+ const tx=x=>32+(x-left)/span*(w-48);
+ const extent=result.target_depth_mm+g,low=-extent*.25,high=extent*1.25;
+ const ty=z=>h-24-(z-low)/(high-low)*(h-48);
+ const flip=result.effect==='deboss';
+ const bottom=flip?D.map(v=>-v):M,top=flip?M.map(v=>g-v):D.map(v=>g+v);
+ const zmin=flip?-high:low,zmax=flip?-low+g:high;
+ const y=z=>h-24-(z-zmin)/(zmax-zmin)*(h-48);
+ c.fillStyle='#192022';c.fillRect(0,0,w,h);c.save();c.beginPath();c.rect(32,0,w-48,h-24);c.clip();
+ function area(a,b,color){c.beginPath();xs.forEach((v,j)=>j?c.lineTo(tx(v),y(a[j])):c.moveTo(tx(v),y(a[j])));for(let j=xs.length-1;j>=0;j--)c.lineTo(tx(xs[j]),y(b[j]));c.closePath();c.fillStyle=color;c.fill()}
+ area(bottom,top,'#c7ab62');
+ area(bottom,xs.map(()=>zmin),flip?'#648db9':'#8fc5a3');
+ area(top,xs.map(()=>zmax),flip?'#8fc5a3':'#648db9');
+ c.strokeStyle='#e7e7e7';c.lineWidth=1;for(const a of [bottom,top]){c.beginPath();xs.forEach((v,j)=>j?c.lineTo(tx(v),y(a[j])):c.moveTo(tx(v),y(a[j])));c.stroke()}
+ c.restore();c.font='11px monospace';c.fillStyle='#ccc';c.fillText(left.toFixed(2)+' mm',32,h-7);c.textAlign='right';c.fillText((left+span).toFixed(2)+' mm',w-16,h-7);
+ $('sectionInfo').textContent='Y = '+result.y[i].toFixed(3)+' mm • nominalny luz '+g.toFixed(3)+' mm';
+}
+$('slice').oninput=plot;window.addEventListener('resize',plot);
+async function run(action){
+ if(busy)return;if(!$('file').files[0]){$('msg').textContent='Wybierz grafikę.';return}
+ if(numbers.some(id=>!$(id).checkValidity()||!$(id).value)){$('msg').textContent='Sprawdź zakresy parametrów.';return}
+ busy=true;for(const id of ['preview','viewGenerate','export','exportPair'])$(id).disabled=true;
+ $('msg').textContent='Obliczanie geometrii…';if(action==='export-pair')$('ready').hidden=true;
+ try{
+  const f=new FormData(),part=$('part').value,fmt=$('format').value;f.append('file',$('file').files[0]);f.append('settings',JSON.stringify(settings()));f.append('part',part);f.append('format',fmt);f.append('action',action);
+  const r=await fetch('/emboss/generate',{method:'POST',body:f});if(!r.ok){let msg='HTTP '+r.status;try{msg=(await r.json()).detail||msg}catch(e){}throw Error(msg)}
+  if(action==='preview'){
+   result=await r.json();$('femaleMap').src=result.female;$('maleMap').src=result.male;$('actual').textContent=result.actual_depth_mm.toFixed(3)+' mm';$('counterHeight').textContent=result.counter_height_mm.toFixed(3)+' mm';
+   $('slice').max=result.y.length-1;$('slice').value=result.best;plot();
+   $('diag').textContent='Wymiar '+result.width_mm.toFixed(2)+' × '+result.height_mm.toFixed(2)+' mm. Minimalna szczelina pionowa '+result.minimum_vertical_gap_mm.toFixed(3)+' mm. Odległość tylnych powierzchni przy nominalnym zamknięciu '+result.backing_gap_mm.toFixed(3)+' mm. Udział obrysu ze zmniejszoną głębokością '+(result.reduced_fraction*100).toFixed(1)+'%. Udział obrysu bez wypukłości patrycy '+(result.lost_counter_fraction*100).toFixed(1)+'%. Górna część: '+(result.upper_tool==='female'?'matryca':'patryca')+'.';
+   $('diag').classList.toggle('warn',result.counter_height_mm<result.target_depth_mm*.8||result.lost_counter_fraction>.3);
+   $('msg').textContent='Podgląd pary gotowy.';
+  }else if(action==='mesh'){
+   if(!window.plateViewer)throw Error('WebGL2 niedostępny.');window.plateViewer.load(await r.arrayBuffer());$('msg').textContent='Podgląd 3D: '+(part==='female'?'matryca':'patryca');
+  }else if(action==='export-pair'){
+   const zip=await r.json();$('download').href=zip.download;$('download').download=zip.filename;$('size').textContent=(zip.bytes/1048576).toFixed(1)+' MB';$('ready').hidden=false;$('msg').textContent='ZIP gotowy. Pobierz archiwum (ważne godzinę lub do restartu).';$('download').click();
+  }else{
+   const a=document.createElement('a');a.href=URL.createObjectURL(await r.blob());a.download='3DPPM-'+part+'.'+fmt;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),30000);$('msg').textContent='Eksport gotowy.';
+  }
+ }catch(e){$('msg').textContent='Błąd: '+e.message}finally{busy=false;for(const id of ['preview','viewGenerate','export','exportPair'])$(id).disabled=false}
+}
+$('preview').onclick=()=>run('preview');$('viewGenerate').onclick=()=>run('mesh');$('export').onclick=()=>run('export');$('exportPair').onclick=()=>run('export-pair');
+</script><script src="/viewer.js"></script></body></html>
