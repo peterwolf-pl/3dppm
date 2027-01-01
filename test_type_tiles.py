@@ -69,3 +69,59 @@ def test_blank_tile_and_http_zip():
                 assert m['glyphs'][0]['count']==2
         finally:
             (Path(DOWNLOADS.name)/(info['download'].split('/')[-1]+'.zip')).unlink(missing_ok=True)
+
+
+@pytest.mark.parametrize('cols,rows',[(1,1),(2,1),(3,1),(1,3),(2,2),(3,2)])
+def test_hollow_underside(cols,rows):
+    s=TypeSettings(text='A',pt=8,cols=cols,rows=rows,step=.075,
+                   adaptive=False,mounting='hollow')
+    f,rs,_=layout(s);r=rs[0]
+    x,y,ink,H,B=tile(s,f,r)
+    def at(a,b):
+        return B[np.argmin(abs(y-b)),np.argmin(abs(x-a))]
+    assert np.isclose(B.max(),s.socket_depth)
+    assert np.all(B[[0,-1],:]==0) and np.all(B[:,[0,-1]]==0)
+    assert np.all(H[ink]==np.float32(s.body+s.relief))
+    for j in range(rows):
+        for i in range(cols):
+            cx,cy=3.9+8*i,3.9+8*j
+            # Nominal stud centres and near-edge points must remain clear.
+            for dx,dy in ((0,0),(2,0),(-2,0),(0,2),(0,-2)):
+                assert np.isclose(at(cx+dx,cy+dy),s.socket_depth)
+    if rows==1 and cols>1:
+        assert at(7.9,3.9)==0
+    if cols==1 and rows>1:
+        assert at(3.9,7.9)==0
+    if cols>1 and rows>1:
+        assert np.isclose(at(7.9,7.9),s.socket_depth)  # open centre of tube
+        assert at(7.9+2.8,7.9)<.1                  # solid annular wall
+    assert np.all(H-B>=.8)
+    V,F=mesh(H,x,y,bottom=B)
+    m=trimesh.Trimesh(V,F,process=False)
+    assert m.is_watertight and m.is_winding_consistent and m.volume>0
+    s.mounting='socket'
+    _,_,ii,HH,BB=tile(s,f,r)
+    assert np.array_equal(ink,ii) and np.array_equal(H,HH)
+    vv,ff=mesh(HH,x,y,bottom=BB)
+    solid=trimesh.Trimesh(vv,ff,process=False)
+    assert m.volume<solid.volume
+
+
+def test_hollow_http_export():
+    from fastapi.testclient import TestClient
+    from app import app
+    s=TypeSettings(text='A',cols=2,rows=2,step=.1,adaptive=False,mounting='hollow')
+    c=TestClient(app)
+    data={'settings':json.dumps(vars(s)),'action':'mesh','format':'stl'}
+    r=c.post('/type-tiles/generate',data=data)
+    assert r.status_code==200,r.text
+    import struct
+    nv,nf,w,h,z=struct.unpack_from('<IIfff',r.content)
+    assert len(r.content)==20+12*(nv+nf)
+    v=np.frombuffer(r.content,dtype='<f4',count=nv*3,offset=20).reshape(-1,3)
+    assert np.any(np.isclose(v[:,2],s.socket_depth))
+    data['action']='export'
+    r=c.post('/type-tiles/generate',data=data)
+    assert r.status_code==200,r.text
+    m=trimesh.load(BytesIO(r.content),file_type='stl',force='mesh')
+    assert m.is_watertight and m.is_winding_consistent
