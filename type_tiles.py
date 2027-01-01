@@ -36,6 +36,9 @@ class TypeSettings:
     bore: float=4.9
     socket_depth: float=1.8
     chamfer: float=.12
+    wall: float=1.0
+    rib: float=.85
+    tube_wall: float=.85
 
     def validate(self):
         for k,v in asdict(self).items():
@@ -49,12 +52,19 @@ class TypeSettings:
             raise ValueError('Kąt podbudowy musi być mniejszy niż kąt reliefu.')
         if not (isinstance(self.rows,int) and isinstance(self.cols,int) and 0<=self.rows<=MAX_MODULES and 0<=self.cols<=MAX_MODULES):
             raise ValueError('Liczba modułów: 0 (auto) lub 1–12.')
-        if self.family not in ('serif','sans') or self.weight not in ('regular','bold') or self.mounting not in ('socket','flat'):
+        if self.family not in ('serif','sans') or self.weight not in ('regular','bold') or self.mounting not in ('socket','hollow','flat'):
             raise ValueError('Nieprawidłowy krój lub sposób mocowania.')
         if not (4.5<=self.bore<=5.4 and 1.5<=self.socket_depth<=2.4 and 0<=self.chamfer<=.3):
             raise ValueError('Średnica gniazda 4,5–5,4 mm, głębokość 1,5–2,4 mm.')
-        if self.mounting=='socket' and self.body-self.socket_depth<.8:
+        if self.mounting in ('socket','hollow') and self.body-self.socket_depth<.8:
             raise ValueError('Pozostaw minimum 0,8 mm materiału nad gniazdem.')
+        if not (.7<=self.wall<=1.4 and .6<=self.rib<=1.4 and .6<=self.tube_wall<=1.3):
+            raise ValueError('Nieprawidłowa grubość ścianki, żebra lub tulei.')
+        if self.mounting=='hollow':
+            if self.wall>3.9-self.bore/2+1e-8:
+                raise ValueError('Ścianka jest zbyt gruba dla wybranej średnicy wypustki.')
+            if min(self.wall,self.rib,self.tube_wall)<4*self.step:
+                raise ValueError('Zmniejsz krok XY: ścianki, żebra i tuleje wymagają co najmniej 4 kroków siatki.')
         if not isinstance(self.mirror,bool) or not isinstance(self.adaptive,bool):
             raise ValueError('Nieprawidłowa opcja.')
 
@@ -135,9 +145,70 @@ def mask_for(f,record,s,x,y):
     if s.mirror: mask=mask[:,::-1].copy()
     return mask
 
+def hollow_surface(x,y,record,s):
+    """Open shell with perimeter clutch ribs and inter-stud posts/tubes.
+
+    Designed from the stud lattice, not copied from a proprietary mould.
+    A signed solid field is positive inside the shell and gripping features.
+    All features connect to the roof; no closed resin-trapping voids.
+    """
+    w,h=float(x[-1]),float(y[-1])
+    X,Y=np.meshgrid(x,y,sparse=True)
+    wall=s.wall
+    solid=wall-np.minimum(np.minimum(X,w-X),np.minimum(Y,h-Y))
+    solid=solid.astype(np.float32)
+    R=s.bore/2
+    xs=PITCH*(np.arange(record['cols'])+.5)-BODY_GAP/2
+    ys=PITCH*(np.arange(record['rows'])+.5)-BODY_GAP/2
+    transition=max(s.step*.75,.01)
+
+    def rectangle(x0,y0,x1,y1):
+        field=np.minimum(np.minimum(X-x0,x1-X),np.minimum(Y-y0,y1-Y))
+        np.maximum(solid,field,out=solid)
+
+    # The tips of the side ribs are tangent to the nominal stud envelope.
+    for cx in xs:
+        rectangle(cx-s.rib/2,0,cx+s.rib/2,ys[0]-R)
+        rectangle(cx-s.rib/2,ys[-1]+R,cx+s.rib/2,h)
+    for cy in ys:
+        rectangle(0,cy-s.rib/2,xs[0]-R,cy+s.rib/2)
+        rectangle(xs[-1]+R,cy-s.rib/2,w,cy+s.rib/2)
+
+    def circular_feature(cx,cy,outer,inner=0.):
+        # Local computation: cost scales with each feature, not the whole plate.
+        ix=np.flatnonzero(abs(x-cx)<=outer+s.chamfer+transition)
+        iy=np.flatnonzero(abs(y-cy)<=outer+s.chamfer+transition)
+        r=np.hypot(x[ix][None,:]-cx,y[iy][:,None]-cy)
+        field=outer-r
+        if inner>0: field=np.minimum(field,r-inner)
+        idx=np.ix_(iy,ix)
+        solid[idx]=np.maximum(solid[idx],field)
+
+    if len(ys)==1:
+        for cx in (xs[:-1]+xs[1:])/2:
+            circular_feature(cx,ys[0],PITCH/2-R)
+    elif len(xs)==1:
+        for cy in (ys[:-1]+ys[1:])/2:
+            circular_feature(xs[0],cy,PITCH/2-R)
+    else:
+        outer=PITCH/math.sqrt(2)-R
+        for cx in (xs[:-1]+xs[1:])/2:
+            for cy in (ys[:-1]+ys[1:])/2:
+                circular_feature(cx,cy,outer,outer-s.tube_wall)
+
+    # Ramped grid wall at the nominal contact contour, bevel at the entrance.
+    bottom=s.socket_depth*np.clip(1-solid/transition,0,1)
+    if s.chamfer:
+        np.maximum(bottom,np.clip(s.chamfer-solid,0,s.chamfer),out=bottom)
+    bottom[[0,-1],:]=0
+    bottom[:,[0,-1]]=0
+    return bottom.astype(np.float32)
+
+
 def socket_surface(x,y,record,s):
     bottom=np.zeros((len(y),len(x)),np.float32)
     if s.mounting=='flat': return bottom
+    if s.mounting=='hollow': return hollow_surface(x,y,record,s)
     # Open circular pockets on the 8 mm grid. Not a replica of the proprietary clutch.
     X,Y=np.meshgrid(x,y,sparse=True)
     radius=s.bore/2
@@ -173,7 +244,7 @@ def tile(s,f,record):
 
 def tile_mesh(s,f,record):
     x,y,ink,H,bottom=tile(s,f,record)
-    return mesh(H,x,y,bottom=bottom if s.mounting=='socket' else None)
+    return mesh(H,x,y,bottom=bottom if s.mounting!='flat' else None)
 
 def filename(record):
     return 'type-'+record['code'].replace('+','')+f"-{record['cols']}x{record['rows']}"
