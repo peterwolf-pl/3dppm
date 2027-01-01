@@ -11,6 +11,7 @@ import numpy as np
 from engine import Settings, generate, mesh, write_stl, write_3mf
 from printing_calibration import PRINT_MODES
 import cmyk
+from emboss import EmbossSettings, generate_pair
 
 ROOT=Path(__file__).parent
 app=FastAPI(title='3DPPM')
@@ -21,6 +22,11 @@ log=logging.getLogger('uvicorn.error')
 @app.get('/',response_class=HTMLResponse)
 def home():
     return (ROOT/'index.html').read_text(encoding='utf-8')
+
+
+@app.get('/emboss',response_class=HTMLResponse)
+def emboss_home():
+    return (ROOT/'emboss.html').read_text(encoding='utf-8')
 
 
 @app.get('/viewer.js')
@@ -74,7 +80,7 @@ def compute(opts,data,name,calibration,action,fmt,prepared=None,output_name=None
         path.unlink(missing_ok=True); raise
     return FileResponse(path,filename=(output_name or ('3DPPM-'+calibration if isinstance(calibration,str) else '3DPPM-calibration' if calibration else '3DPPM-plate'))+suffix,media_type='application/octet-stream',background=BackgroundTask(path.unlink,missing_ok=True))
 
-def publish_archive(response):
+def publish_archive(response, filename='3DPPM-CMYK.zip', route='/download/'):
     """Offer a normal browser download without buffering the archive in JS."""
     folder=Path(DOWNLOADS.name)
     now=time.time()
@@ -93,17 +99,26 @@ def publish_archive(response):
         source.unlink(missing_ok=True)
         target.unlink(missing_ok=True)
         raise
-    return {'download':'/download/'+token,'filename':'3DPPM-CMYK.zip','bytes':target.stat().st_size}
+    return {'download':route+token,'filename':filename,'bytes':target.stat().st_size}
 
 
 @app.get('/download/{token}')
 def download_archive(token:str):
+    return archive_response(token,'3DPPM-CMYK.zip')
+
+
+@app.get('/emboss/download/{token}')
+def emboss_download(token:str):
+    return archive_response(token,'3DPPM-emboss.zip')
+
+
+def archive_response(token,filename):
     if not re.fullmatch(r'[0-9a-f]{32}',token):
         raise HTTPException(404,'Nieprawidłowy identyfikator archiwum.')
     path=Path(DOWNLOADS.name)/(token+'.zip')
     if not path.is_file() or time.time()-path.stat().st_mtime>DOWNLOAD_TTL:
         raise HTTPException(404,'Archiwum wygasło. Wygeneruj je ponownie.')
-    return FileResponse(path,filename='3DPPM-CMYK.zip',media_type='application/zip',
+    return FileResponse(path,filename=filename,media_type='application/zip',
                         headers={'Cache-Control':'no-store'})
 
 
@@ -149,6 +164,78 @@ def compute_cmyk(opts,data,name,action,fmt,options,profile):
             masks={ch:img64(np.where(mask,0,255).astype('uint8')) for ch,mask in plates.items()},
             composite=img64(cmyk.composite(plates)))
     return result
+
+
+def compute_emboss(opts,data,name,action,fmt,part):
+    s=EmbossSettings(**opts)
+    x,y,pair=generate_pair(data,name,s)
+    info=pair['info']
+    if part not in ('female','male'):
+        raise ValueError('Nieznana część zestawu.')
+    if action=='preview':
+        # Section coordinates are always in assembly orientation, not print orientation.
+        ids=np.unique(np.r_[np.linspace(0,len(y)-1,min(100,len(y))).astype(int),
+                            np.unravel_index(np.argmax(pair['depth']),pair['depth'].shape)[0]])
+        best=int(np.searchsorted(ids,np.unravel_index(np.argmax(pair['depth']),pair['depth'].shape)[0]))
+        return dict(info,mask=img64(np.where(pair['ink'],0,255).astype('uint8')),
+            female=img64(np.round(255*pair['depth']/s.depth).astype('uint8')),
+            male=img64(np.round(255*(1-pair['counter']/s.depth)).astype('uint8')),
+            x=x.round(7).tolist(),y=y[ids].round(7).tolist(),best=best,
+            femaleProfiles=pair['depth'][ids].round(6).tolist(),
+            maleProfiles=pair['counter'][ids].round(6).tolist())
+    if action=='mesh':
+        V,F=mesh(pair[part],x,y)
+        return Response(struct.pack('<IIfff',len(V),len(F),float(x[-1]),float(y[-1]),float(V[:,2].max()))
+            +V.astype('<f4',copy=False).tobytes()+F.astype('<u4',copy=False).tobytes(),
+            media_type='application/octet-stream')
+    suffix='.3mf' if fmt=='3mf' else '.stl'
+    writer=write_3mf if fmt=='3mf' else write_stl
+    if action=='export-pair':
+        with tempfile.NamedTemporaryFile(suffix='.zip',delete=False) as t:
+            path=Path(t.name)
+        try:
+            with tempfile.TemporaryDirectory() as tmp, zipfile.ZipFile(path,'w',zipfile.ZIP_DEFLATED,compresslevel=3) as archive:
+                for key in ('female','male'):
+                    V,F=mesh(pair[key],x,y)
+                    target=Path(tmp)/('3DPPM-'+key+suffix)
+                    writer(target,V,F)
+                    archive.write(target,target.name,compress_type=zipfile.ZIP_STORED if fmt=='3mf' else zipfile.ZIP_DEFLATED)
+                    target.unlink()
+                    del V,F
+                archive.writestr('manifest.json',json.dumps(dict(info,settings=opts,assembly='Flip upper tool about Y to face lower tool; align XY edges; start with nominal land clearance.'),indent=2))
+                archive.writestr('README.txt','Trial tooling only. Test paper and resin at low force; inspect for cracks. No press-force rating.\n')
+        except BaseException:
+            path.unlink(missing_ok=True)
+            raise
+        return publish_archive(FileResponse(path),filename='3DPPM-emboss.zip',route='/emboss/download/')
+    V,F=mesh(pair[part],x,y)
+    with tempfile.NamedTemporaryFile(suffix=suffix,delete=False) as t:
+        path=Path(t.name)
+    try:
+        writer(path,V,F)
+    except BaseException:
+        path.unlink(missing_ok=True)
+        raise
+    return FileResponse(path,filename='3DPPM-'+part+suffix,media_type='application/octet-stream',
+                        background=BackgroundTask(path.unlink,missing_ok=True))
+
+
+@app.post('/emboss/generate')
+async def emboss_endpoint(request:Request):
+    try:
+        f=await request.form()
+        opts=json.loads(f['settings'])
+        action=f.get('action','preview'); fmt=f.get('format','stl'); part=f.get('part','female')
+        if action not in ('preview','mesh','export','export-pair') or fmt not in ('stl','3mf'):
+            raise ValueError('Nieznana operacja.')
+        upload=f.get('file')
+        if not upload or not getattr(upload,'filename',None): raise ValueError('Wybierz grafikę.')
+        data=await upload.read(30*1024*1024+1)
+        if len(data)>30*1024*1024: raise ValueError('Limit pliku wejściowego: 30 MB.')
+        return await run_in_threadpool(compute_emboss,opts,data,upload.filename,action,fmt,part)
+    except Exception as e:
+        log.exception('3DPPM emboss generation failed')
+        raise HTTPException(400,str(e) or type(e).__name__) from e
 
 
 @app.post('/generate')
