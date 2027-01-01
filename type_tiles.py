@@ -7,6 +7,7 @@ import numpy as np
 from PIL import Image, ImageDraw, ImageFont
 from engine import Settings, grid, heights, mesh
 from printing_calibration import font as installed_font
+from local_fonts import load_face
 
 PITCH=8.
 BODY_GAP=.2
@@ -19,6 +20,7 @@ class TypeSettings:
     text: str='ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789ĄĆĘŁŃÓŚŹŻąćęłńóśźż'
     family: str='serif'
     weight: str='regular'
+    local_font_id: str=''
     pt: float=12.
     body: float=3.2
     relief: float=.45
@@ -65,10 +67,15 @@ class TypeSettings:
                 raise ValueError('Ścianka jest zbyt gruba dla wybranej średnicy wypustki.')
             if min(self.wall,self.rib,self.tube_wall)<4*self.step:
                 raise ValueError('Zmniejsz krok XY: ścianki, żebra i tuleje wymagają co najmniej 4 kroków siatki.')
+        if not isinstance(self.local_font_id,str) or len(self.local_font_id) not in (0,32):
+            raise ValueError('Nieprawidłowy identyfikator fontu lokalnego.')
         if not isinstance(self.mirror,bool) or not isinstance(self.adaptive,bool):
             raise ValueError('Nieprawidłowa opcja.')
 
 def get_font(s,data=None):
+    if s.local_font_id:
+        if data: raise ValueError('Wybierz font lokalny albo plik TTF/OTF, nie oba jednocześnie.')
+        return load_face(s.local_font_id,round(s.pt*25.4/72*SAMPLES))
     if data:
         try:
             return ImageFont.truetype(BytesIO(data),round(s.pt*25.4/72*SAMPLES))
