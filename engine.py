@@ -177,14 +177,21 @@ def heights(ink,x,y,s,local=None,floor=None):
     return H
 
 
-def mesh(H,x,y):
+def mesh(H,x,y,bottom=None):
     """Closed manifold with row-adaptive triangulation and shared boundaries.
     Keep every change of slope and the neighbours' breakpoints; compress flat areas.
     """
     ny,nx=H.shape
+    if bottom is not None:
+        bottom=np.asarray(bottom,dtype=np.float32)
+        if bottom.shape!=H.shape or not np.all(np.isfinite(bottom)) or np.any(bottom>=H):
+            raise ValueError('Nieprawidłowa dolna powierzchnia modelu.')
     raw=[]
-    for row in H:
+    for i,row in enumerate(H):
         d=np.diff(row.astype(np.float64)); points=np.flatnonzero(np.abs(np.diff(d))>1e-6)+1
+        if bottom is not None:
+            bd=np.diff(bottom[i].astype(np.float64))
+            points=np.union1d(points,np.flatnonzero(np.abs(np.diff(bd))>1e-6)+1)
         raw.append(np.r_[0,points,nx-1].astype(np.int32))
     rows=[np.unique(np.concatenate(raw[max(0,i-1):min(ny,i+2)])) for i in range(ny)]
     counts=np.array([len(r) for r in rows]); offsets=np.r_[0,np.cumsum(counts)]
@@ -204,6 +211,16 @@ def mesh(H,x,y):
         faces[cursor+u+vb]=np.column_stack((A+u,A+u+1,B+vb))
         faces[cursor+v+ua]=np.column_stack((A+ua,B+v+1,B+v))
         cursor+=len(u)+len(v)
+    if bottom is not None:
+        # Shared triangulation for both sampled surfaces, with outward winding.
+        n=len(vertices); bot=vertices.copy()
+        for i,r in enumerate(rows): bot[offsets[i]:offsets[i+1],2]=bottom[i,r]
+        j=np.arange(len(boundary)); a=boundary; b=boundary[(j+1)%len(boundary)]
+        side=np.empty((2*len(j),3),np.int32)
+        side[::2]=np.column_stack((b,a,a+n))
+        side[1::2]=np.column_stack((b,a+n,b+n))
+        top=faces[:cursor]
+        return np.vstack((vertices,bot)),np.vstack((top,top[:,::-1]+n,side))
     n=len(vertices); bot=vertices[boundary].copy(); bot[:,2]=0
     center=np.array([[x[-1]/2,y[-1]/2,0]],np.float32)
     vertices=np.vstack((vertices,bot,center)); end=len(vertices)-1
