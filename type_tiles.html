@@ -1,11 +1,11 @@
 <!doctype html><html lang="pl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>3DPPM / Modular Type</title><style>
 :root{color-scheme:dark;--bg:#111314;--panel:#1b1e20;--line:#34393d;--muted:#a2aab0;--accent:#a9e3b2}*{box-sizing:border-box}body{margin:0;background:var(--bg);color:#e8e9e9;font:14px/1.5 system-ui,sans-serif}header{padding:18px 26px;border-bottom:1px solid var(--line);display:flex;align-items:center;justify-content:space-between;gap:12px}h1{font-size:21px;margin:0}a{color:var(--accent)}.layout{display:grid;grid-template-columns:340px minmax(0,1fr);min-height:calc(100vh - 70px)}aside,main{padding:16px;display:grid;gap:14px;align-content:start}aside{border-right:1px solid var(--line)}section{border:1px solid var(--line);border-radius:8px;background:var(--panel);padding:14px}h2{font-size:13px;font-weight:650;margin:0 0 12px;letter-spacing:.5px}label{display:grid;gap:4px;color:var(--muted);font-size:12px}input,select,button{font:inherit;border:1px solid var(--line);background:#101213;color:#eee;border-radius:5px;padding:8px;width:100%}input[type=checkbox]{width:auto;accent-color:var(--accent)}.check{display:flex;align-items:center;gap:8px}button{cursor:pointer;font-weight:600}button.primary{background:var(--accent);color:#111;border-color:var(--accent)}button:disabled{opacity:.5;cursor:wait}.fields,.actions,.previews,.stats{display:grid;grid-template-columns:1fr 1fr;gap:10px}.stats{grid-template-columns:repeat(3,1fr)}.metric{font-size:22px;font-variant-numeric:tabular-nums;font-weight:600}.full{grid-column:1/-1}.muted{color:var(--muted);font-size:12px}.warn{color:#f2c68d}.image{background:#272b2e;display:grid;place-items:center;min-height:140px;border-radius:4px;overflow:hidden}img{max-width:100%;display:block;max-height:300px;object-fit:contain}canvas{width:100%;display:block;background:#111314;border-radius:4px}#msg{white-space:pre-wrap;color:var(--accent)}[hidden]{display:none!important}@media(max-width:850px){.layout{grid-template-columns:1fr}aside{border:0}}@media(max-width:540px){.previews,.stats{grid-template-columns:1fr}}
 </style><style>textarea{font:inherit;width:100%;min-height:110px;background:#101213;color:#eee;border:1px solid var(--line);border-radius:5px;padding:8px}#glyphs{display:grid;grid-template-columns:repeat(auto-fill,minmax(75px,1fr));gap:7px;max-height:350px;overflow:auto}#glyphs button{padding:7px}#glyphs b{display:block;font-size:21px}#glyphs button.active{border-color:var(--accent);color:var(--accent)}.image img{image-rendering:auto;max-height:250px}</style></head><body>
-<header><div><h1>3DPPM / Czcionki modularne</h1><small class="muted">TYPE TILES • 0.7.1</small></div><a href="/">← Matryce drukarskie</a></header>
+<header><div><h1>3DPPM / Czcionki modularne</h1><small class="muted">TYPE TILES • 0.7.2</small></div><a href="/">← Matryce drukarskie</a></header>
 <div class="layout"><aside>
 <section><h2>01 / FONT I ZESTAW ZNAKÓW</h2><label>Znaki (jeden model na każdy unikatowy znak)<textarea id="text">ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789ĄĆĘŁŃÓŚŹŻąćęłńóśźż</textarea></label>
 <div class="actions" style="margin:8px 0"><button id="alphabet">Alfabet PL</button><button id="digits">Cyfry i znaki</button></div>
-<div class="fields"><label>Krój<select id="family"><option value="serif">Szeryfowy</option><option value="sans">Bezszeryfowy</option></select></label><label>Odmiana<select id="weight"><option value="regular">Regular</option><option value="bold">Bold</option></select></label><label class="full">Własny font TTF / OTF (opcjonalny)<input type="file" id="font" accept=".ttf,.otf"></label><label>Punktacja [pt]<input id="pt" type="number" value="12" min="2" max="120" step="0.5"></label><label>Min. margines [mm]<input id="margin" type="number" value="0.5" min="0.1" max="5" step="0.05"></label><label class="check full"><input id="mirror" type="checkbox" checked> Odbicie lustrzane do druku</label></div><p class="muted">Font nie jest skalowany do płytki. Rozmiar płytki rośnie zgodnie z punktacją, metrykami glifu i podbudową. Powtórzenia znaków zapisują ilość w manifeście. Spacja daje pustą płytkę bez reliefu.</p></section>
+<div class="fields"><label class="full">Źródło fontu<select id="fontSource"><option value="builtin">Wbudowany</option><option value="local">Zainstalowany na komputerze</option><option value="upload">Własny plik TTF / OTF</option></select></label><label id="builtinFamily">Krój<select id="family"><option value="serif">Szeryfowy</option><option value="sans">Bezszeryfowy</option></select></label><label id="builtinWeight">Odmiana<select id="weight"><option value="regular">Regular</option><option value="bold">Bold</option></select></label><div id="localPanel" class="full" hidden><label>Szukaj rodziny lub odmiany<input id="fontSearch" type="search" placeholder="np. Helvetica, Garamond, Bold"></label><label style="margin-top:8px">Zainstalowana rodzina<select id="localFamily"><option value="">Wybierz rodzinę</option></select></label><label style="margin-top:8px">Odmiana<select id="localFace"><option value="">Wybierz odmianę</option></select></label><button id="refreshFonts" type="button" style="margin-top:8px">Odśwież listę fontów</button><p class="muted" id="localStatus" role="status">Fonty lokalnego komputera, na którym działa 3DPPM.</p></div><label id="uploadPanel" class="full" hidden>Własny font TTF / OTF<input type="file" id="font" accept=".ttf,.otf"></label><label>Punktacja [pt]<input id="pt" type="number" value="12" min="2" max="120" step="0.5"></label><label>Min. margines [mm]<input id="margin" type="number" value="0.5" min="0.1" max="5" step="0.05"></label><label class="check full"><input id="mirror" type="checkbox" checked> Odbicie lustrzane do druku</label></div><p class="muted">Font nie jest skalowany do płytki. Rozmiar płytki rośnie zgodnie z punktacją, metrykami glifu i podbudową. Powtórzenia znaków zapisują ilość w manifeście. Spacja daje pustą płytkę bez reliefu.</p></section>
 <section><h2>02 / MODUŁY I MOCOWANIE</h2><div class="fields"><label>Kolumny (0 = auto)<input id="cols" type="number" value="0" min="0" max="12" step="1"></label><label>Rzędy (0 = auto)<input id="rows" type="number" value="0" min="0" max="12" step="1"></label><label>Wysokość płytki [mm]<input id="body" type="number" value="3.2" min="2.5" max="12" step="0.1"></label><label>Krok XY [mm]<input id="step" type="number" value="0.025" min="0.01" max="0.15" step="0.005"></label><label class="full">Spód<select id="mounting"><option value="socket">Pełny korpus / osobne gniazda</option><option value="hollow">Wydrążony / ścianki i tuleje</option><option value="flat">Płaski / do przyklejenia</option></select></label><label>Średnica gniazda [mm]<input id="bore" type="number" value="4.9" min="4.5" max="5.4" step="0.05"></label><label>Głębokość gniazda [mm]<input id="socket_depth" type="number" value="1.8" min="1.5" max="2.4" step="0.05"></label><label>Faza wejściowa [mm]<input id="chamfer" type="number" value="0.12" min="0" max="0.3" step="0.01"></label><label>Grubość ścianek [mm]<input id="wall" type="number" value="1.0" min="0.7" max="1.4" step="0.05"></label><label>Szerokość żeber [mm]<input id="rib" type="number" value="0.85" min="0.6" max="1.4" step="0.05"></label><label>Ścianka tulei [mm]<input id="tube_wall" type="number" value="0.85" min="0.6" max="1.3" step="0.05"></label></div><p class="muted" id="mountInfo"></p></section>
 <section><h2>03 / RELIEF DRUKARSKI</h2><div class="fields"><label>Wysokość reliefu [mm]<input id="relief" type="number" value="0.45" min="0.05" max="3" step="0.05"></label><label>Kąt trapezu [°]<input id="angle" type="number" value="65" min="6" max="89" step="1"></label><label>Kąt podbudowy [°]<input id="support_angle" type="number" value="30" min="5" max="88" step="1"></label><label>Min. relief [mm]<input id="min_relief" type="number" value="0.12" min="0.01" max="3" step="0.01"></label><label>Relief / szerokość<input id="ratio" type="number" value="2" min="0.1" max="20" step="0.1"></label><label class="check"><input id="adaptive" type="checkbox" checked> Adaptacyjna podbudowa</label></div><p class="muted">Wszystkie znaki drukują na tym samym Z = korpus + relief. Adaptacja działa od dołu.</p></section>
 <section><h2>04 / WYJŚCIE</h2><label>Format<select id="format"><option value="stl">STL</option><option value="3mf">3MF</option></select></label><div class="actions" style="margin-top:10px"><button id="preview">Oblicz zestaw</button><button id="viewGenerate">Podgląd 3D</button><button id="export">Eksport znaku</button><button id="exportSet" class="primary">Eksport zestawu ZIP</button></div><p id="ready" hidden><a id="download" download="3DPPM-type-tiles.zip">Pobierz ZIP</a> <span id="size" class="muted"></span></p><p id="msg" role="status">Gotowy.</p><p id="saved" class="muted">Ustawienia zapisywane lokalnie.</p><button id="reset">Ustawienia fabryczne</button></section>
@@ -17,22 +17,76 @@
 const $=id=>document.getElementById(id);
 const numbers=['pt','margin','cols','rows','body','step','bore','socket_depth','chamfer','wall','rib','tube_wall','relief','angle','support_angle','min_relief','ratio'];
 const strings=['text','family','weight','mounting'],checks=['mirror','adaptive'];
-const ids=[...numbers,...strings,...checks,'format','viewInk'];
+const ids=[...numbers,...strings,...checks,'format','viewInk','fontSource'];
 const key='3dppm.type-tiles.v1';
-let selected='',busy=false,records=[];
+let selected='',busy=false,records=[],localFontId='',catalog=[],fontsLoaded=false,fontsLoading=false;
 const read=id=>$(id).type==='checkbox'?$(id).checked:$(id).value;
 const defaults=Object.fromEntries(ids.map(id=>[id,read(id)]));
 function apply(v){for(const id of ids){const el=$(id),a=v[id];if(el.type==='checkbox'){if(typeof a==='boolean')el.checked=a}else if(el.tagName==='SELECT'){if(Array.from(el.options).some(o=>o.value===a))el.value=a}else if(typeof a==='string'){if(id==='text'||(a.trim()&&Number.isFinite(Number(a))&&Number(a)>=Number(el.min)&&Number(a)<=Number(el.max)))el.value=a}}}
-function settings(){return Object.fromEntries([...numbers.map(id=>[id,Number($(id).value)]),...strings.map(id=>[id,read(id)]),...checks.map(id=>[id,read(id)])])}
-function refresh(){$('z').textContent=(Number($('body').value)+Number($('relief').value)).toFixed(3)+' mm';const m=$('mounting').value;for(const id of ['bore','socket_depth','chamfer'])$(id).disabled=m==='flat';for(const id of ['wall','rib','tube_wall'])$(id).disabled=m!=='hollow';$('mountInfo').textContent=m==='hollow'?'Otwarta komora, obwodowe ścianki, żebra przy wypustkach, słupki dla 1×N i tuleje pomiędzy czterema wypustkami dla N×M. Grubość dachu: '+(Number($('body').value)-Number($('socket_depth').value)).toFixed(2)+' mm. Wymaga prób pasowania i nacisku.':m==='socket'?'Pełny korpus z oddzielnymi cylindrycznymi gniazdami.':'Pełny korpus z płaskim spodem do przyklejenia.'}
-function save(){try{if(numbers.some(id=>!$(id).value||!$(id).checkValidity()))return;localStorage.setItem(key,JSON.stringify(Object.fromEntries(ids.map(id=>[id,read(id)]))));$('saved').textContent='Zapisano ustawienia.'}catch(e){$('saved').textContent='Zapis lokalny niedostępny.'}}
+function settings(){return Object.fromEntries([...numbers.map(id=>[id,Number($(id).value)]),...strings.map(id=>[id,read(id)]),...checks.map(id=>[id,read(id)]),['local_font_id',$('fontSource').value==='local'?localFontId:'']])}
+function refresh(){refreshFontSource();$('z').textContent=(Number($('body').value)+Number($('relief').value)).toFixed(3)+' mm';const m=$('mounting').value;for(const id of ['bore','socket_depth','chamfer'])$(id).disabled=m==='flat';for(const id of ['wall','rib','tube_wall'])$(id).disabled=m!=='hollow';$('mountInfo').textContent=m==='hollow'?'Otwarta komora, obwodowe ścianki, żebra przy wypustkach, słupki dla 1×N i tuleje pomiędzy czterema wypustkami dla N×M. Grubość dachu: '+(Number($('body').value)-Number($('socket_depth').value)).toFixed(2)+' mm. Wymaga prób pasowania i nacisku.':m==='socket'?'Pełny korpus z oddzielnymi cylindrycznymi gniazdami.':'Pełny korpus z płaskim spodem do przyklejenia.'}
+function save(){try{if(numbers.some(id=>!$(id).value||!$(id).checkValidity()))return;localStorage.setItem(key,JSON.stringify({...Object.fromEntries(ids.map(id=>[id,read(id)])),localFontId}));$('saved').textContent='Zapisano ustawienia.'}catch(e){$('saved').textContent='Zapis lokalny niedostępny.'}}
+function refreshFontSource(){
+ const source=$('fontSource').value;
+ $('builtinFamily').hidden=$('builtinWeight').hidden=source!=='builtin';
+ $('localPanel').hidden=source!=='local';
+ $('uploadPanel').hidden=source!=='upload';
+ if(source==='local'&&!fontsLoaded&&!fontsLoading)loadFonts();
+}
+function option(value,label){const el=document.createElement('option');el.value=value;el.textContent=label;return el}
+function showFamilies(){
+ const query=$('fontSearch').value.trim().toLocaleLowerCase();
+ const filtered=catalog.filter(f=>(f.family+' '+f.style+' '+f.file).toLocaleLowerCase().includes(query));
+ const chosen=catalog.find(f=>f.id===localFontId);
+ const families=[...new Set(filtered.map(f=>f.family))];
+ // Keep the selected family visible even when filtering, until a new family is chosen.
+ if(chosen&&!families.includes(chosen.family))families.unshift(chosen.family);
+ const select=$('localFamily');select.replaceChildren(option('','Wybierz rodzinę'));
+ for(const name of families)select.append(option(name,name));
+ select.value=chosen?chosen.family:'';
+ showFaces();
+ $('localStatus').textContent=catalog.length+' odmian / '+new Set(catalog.map(f=>f.family)).size+' rodzin. '+(chosen?'Wybrano: '+chosen.family+' '+chosen.style:localFontId?'Poprzedni font jest niedostępny. Wybierz inny.':'Wybierz rodzinę i odmianę.');
+}
+function showFaces(){
+ const select=$('localFace'),family=$('localFamily').value;
+ select.replaceChildren(option('','Wybierz odmianę'));
+ const faces=catalog.filter(f=>f.family===family);
+ for(const face of faces){
+  const duplicate=faces.filter(f=>f.style===face.style).length>1;
+  select.append(option(face.id,face.style+(duplicate?' ('+face.file+' / '+face.index+')':'')));
+ }
+ select.value=faces.some(f=>f.id===localFontId)?localFontId:'';
+}
+async function loadFonts(force=false){
+ if(fontsLoading)return;
+ fontsLoading=true;$('refreshFonts').disabled=true;$('localStatus').textContent='Odczytywanie fontów lokalnych…';
+ try{
+  const r=await fetch('/type-tiles/fonts'+(force?'?refresh=true':''));
+  if(!r.ok)throw Error('HTTP '+r.status);
+  const data=await r.json();catalog=data.fonts||[];fontsLoaded=true;showFamilies();
+  if(!catalog.length)$('localStatus').textContent='Nie znaleziono dostępnych skalowalnych fontów. Użyj pliku TTF / OTF.';
+ }catch(e){fontsLoaded=false;$('localStatus').textContent='Nie można odczytać listy fontów: '+e.message}
+ finally{fontsLoading=false;$('refreshFonts').disabled=false}
+}
+$('fontSearch').oninput=showFamilies;
+$('localFamily').onchange=()=>{
+ const faces=catalog.filter(f=>f.family===$('localFamily').value);
+ const regular=faces.find(f=>/^(regular|normal|roman|book)$/i.test(f.style))||faces[0];
+ localFontId=regular?regular.id:'';showFaces();save();dirty();
+ if(regular)$('localStatus').textContent='Wybrano: '+regular.family+' '+regular.style;
+};
+$('localFace').onchange=()=>{
+ localFontId=$('localFace').value;const f=catalog.find(e=>e.id===localFontId);
+ $('localStatus').textContent=f?'Wybrano: '+f.family+' '+f.style:'Wybierz odmianę.';save();dirty();
+};
+$('refreshFonts').onclick=()=>loadFonts(true);
 function dirty(){records=[];selected='';$('glyphs').replaceChildren();$('modules').textContent='–';$('baseline').textContent='–';$('glyphInfo').textContent='';$('fontInfo').textContent='Zmieniono parametry. Oblicz zestaw ponownie.';$('ready').hidden=true}
-try{const old=JSON.parse(localStorage.getItem(key)||'null');if(old)apply(old)}catch(e){}refresh();
+try{const old=JSON.parse(localStorage.getItem(key)||'null');if(old){apply(old);localFontId=typeof old.localFontId==='string'?old.localFontId:''}}catch(e){}refresh();
 for(const id of ids)$(id).addEventListener($(id).type==='checkbox'||$(id).tagName==='SELECT'?'change':'input',()=>{refresh();save();if(!['format','viewInk'].includes(id))dirty()});
 $('font').onchange=dirty;
 $('alphabet').onclick=()=>{$('text').value=defaults.text;save();dirty()};
 $('digits').onclick=()=>{$('text').value='0123456789.,:;!?+-/()&%';save();dirty()};
-$('reset').onclick=()=>{if(confirm('Przywrócić ustawienia fabryczne?')){apply(defaults);$('font').value='';refresh();save();dirty();$('viewInk').dispatchEvent(new Event('change'))}};
+$('reset').onclick=()=>{if(confirm('Przywrócić ustawienia fabryczne?')){apply(defaults);localFontId='';$('fontSearch').value='';$('font').value='';showFamilies();refresh();save();dirty();$('viewInk').dispatchEvent(new Event('change'))}};
 function show(r){
  records=r.glyphs;selected=r.selected;const rec=records.find(g=>g.code===selected);
  $('fontInfo').textContent=r.font+' • '+r.pt+' pt • '+records.length+' różnych znaków / '+records.reduce((a,g)=>a+g.count,0)+' szt.';
@@ -42,11 +96,14 @@ function show(r){
  for(const g of records){const b=document.createElement('button'),v=document.createElement('b'),m=document.createElement('small');v.textContent=g.char===' '?'␣':g.char;m.textContent=g.cols+' × '+g.rows+' / '+g.count+' szt.';b.append(v,m);b.classList.toggle('active',g.code===selected);b.onclick=()=>{selected=g.code;run('preview')};$('glyphs').append(b)}
 }
 async function run(action){
- if(busy)return;if(numbers.some(id=>!$(id).value||!$(id).checkValidity())){$('msg').textContent='Sprawdź zakresy parametrów.';return}
+ if(busy)return;
+ if($('fontSource').value==='local'&&!catalog.some(f=>f.id===localFontId)){$('msg').textContent='Wybierz zainstalowaną rodzinę i odmianę fontu.';return}
+ if($('fontSource').value==='upload'&&!$('font').files[0]){$('msg').textContent='Wybierz plik TTF lub OTF.';return}
+ if(numbers.some(id=>!$(id).value||!$(id).checkValidity())){$('msg').textContent='Sprawdź zakresy parametrów.';return}
  busy=true;for(const id of ['preview','viewGenerate','export','exportSet'])$(id).disabled=true;
  $('msg').textContent=action==='export-set'?'Generowanie całego zestawu…':'Obliczanie geometrii…';if(action==='export-set')$('ready').hidden=true;
  try{
-  const f=new FormData(),fmt=$('format').value;f.append('settings',JSON.stringify(settings()));f.append('selected',selected);f.append('format',fmt);f.append('action',action);if($('font').files[0])f.append('font',$('font').files[0]);
+  const f=new FormData(),fmt=$('format').value;f.append('settings',JSON.stringify(settings()));f.append('selected',selected);f.append('format',fmt);f.append('action',action);if($('fontSource').value==='upload')f.append('font',$('font').files[0]);
   const r=await fetch('/type-tiles/generate',{method:'POST',body:f});if(!r.ok){let m='HTTP '+r.status;try{m=(await r.json()).detail||m}catch(e){}throw Error(m)}
   if(action==='preview'){show(await r.json());$('msg').textContent='Zestaw obliczony.'}
   else if(action==='mesh'){if(!window.plateViewer)throw Error('WebGL2 niedostępny.');window.plateViewer.load(await r.arrayBuffer());$('msg').textContent='Model 3D gotowy.'}
