@@ -56,3 +56,22 @@ Choose **CMYK / cztery matryce**, upload artwork, select AM dot shape and pitch,
 Native CMYK JPEG/TIFF channel values are retained with TAC 400%; PDF/SVG render to RGB (not native PDF separations or spot colors). RGB can be converted by a supplied CMYK output ICC profile, using embedded RGB profile or assumed sRGB and relative colorimetric intent. Without a target ICC, simple adjustable GCR is used. GCR has no effect on native/ICC CMYK. Optional TAC caps the sum of CMY+K by scaling CMY while retaining K. TAC is applied before screening; physical ink coverage requires measurement. An unused channel with marks disabled exports a flat blank base, not a fictional printing surface. The composite is an idealized binary-mask preview, not a color-accurate proof. ICC and source files must be selected again after reopening the app. All numeric controls and selected channel are saved locally.
 
 The same current geometry/sampling limits apply to all plates; small dots, near-solid reverse holes, ink gain, paper stretch and press registration require physical calibration.
+
+
+## Blind embossing / debossing (v0.6)
+
+Open **Suchy tłok / matryca + patryca** in the header. Independent workspace and local settings. Import a black-on-white SVG, first PDF page or raster. The dark mask defines the mouth of the female recess. No ink halftoning or ink relief adaptation is applied.
+
+The female cavity is built first from the requested depth, bevel (angle from XY), smooth transition length along XY, and minimum backing thickness. Narrow contours may not reach full depth; a diagnostic reports the reduced area. The male counter is then derived using a conservative normal-clearance envelope of the female depth profile, with nominal gap = measured paper caliper × compression percentage / 100 + additional allowance. Default compression 100%, allowance 0.03 mm are starting assumptions, not an industry tolerance or material model. Clearance is present at the shoulders as well as across flats; narrow elements can vanish on the counter. This is a sampled heightfield approximation, not an exact CAD normal offset or fiber-deformation simulation.
+
+For an emboss viewed from above, the female die is mounted above the sheet, the male below; for deboss, swap their roles. Both export face-up, with the upper tool reflected in X so that turning it about Y makes the outlines match. Optional mirror reverses the intended design. Align backing outlines with the same XY extents. At nominal closure, backing-to-backing distance is female backing + specified depth + male backing + gap. Actual press setup must be calibrated rather than forcing closure to that dimension. Section preview shows both tools in assembly coordinates; the 3D viewer shows individual printable parts.
+
+Export either tool as STL/3MF or both in a ZIP with dimensions and closure manifest. Downloads use the same local server mechanism as CMYK. Settings are independent of printing-plate settings. The 4-million-node limit still applies. Geometry tests include sampled normal gap, orientation, watertightness and both archive formats.
+
+Production references:
+- Labels & Labeling, The nature, use and manufacture of embossing dies and cylinders: matched male/female dies and substrate-dependent clearance.
+- OWOSSO, Tips and Guidelines for Creating Your Custom Dies: clearance for paper, material and press pressure considerations.
+- West Press, Letterpress basics: Embossing: artwork, bevels and blind embossing.
+- Ditom, Photopolymer Plates for Embossing: matching profiles with more open female die depending on paper.
+
+Measure actual caliper in mm; grammage alone does not specify caliper. Test on the intended stock with low force and safe guarding, inspect cracking and incomplete details, then adjust depth, bevel, clearance and rounding. Printed resin tooling has no established force rating or qualified service life; do not assume equivalence to brass, steel or industrial resin counters.
