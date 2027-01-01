@@ -13,6 +13,7 @@ from printing_calibration import PRINT_MODES
 import cmyk
 from emboss import EmbossSettings, generate_pair
 import type_tiles
+from local_fonts import public_fonts
 
 ROOT=Path(__file__).parent
 app=FastAPI(title='3DPPM')
@@ -33,6 +34,11 @@ def emboss_home():
 @app.get('/type-tiles',response_class=HTMLResponse)
 def type_tiles_home():
     return (ROOT/'type_tiles.html').read_text(encoding='utf-8')
+
+
+@app.get('/type-tiles/fonts')
+async def type_tiles_fonts(refresh:bool=False):
+    return {'fonts':await run_in_threadpool(public_fonts,refresh)}
 
 
 @app.get('/type-tiles/download/{token}')
