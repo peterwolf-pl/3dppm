@@ -12,6 +12,7 @@ from engine import Settings, generate, mesh, write_stl, write_3mf
 from printing_calibration import PRINT_MODES
 import cmyk
 from emboss import EmbossSettings, generate_pair
+import type_tiles
 
 ROOT=Path(__file__).parent
 app=FastAPI(title='3DPPM')
@@ -27,6 +28,16 @@ def home():
 @app.get('/emboss',response_class=HTMLResponse)
 def emboss_home():
     return (ROOT/'emboss.html').read_text(encoding='utf-8')
+
+
+@app.get('/type-tiles',response_class=HTMLResponse)
+def type_tiles_home():
+    return (ROOT/'type_tiles.html').read_text(encoding='utf-8')
+
+
+@app.get('/type-tiles/download/{token}')
+def type_tiles_download(token:str):
+    return archive_response(token,'3DPPM-type-tiles.zip')
 
 
 @app.get('/viewer.js')
@@ -235,6 +246,77 @@ async def emboss_endpoint(request:Request):
         return await run_in_threadpool(compute_emboss,opts,data,upload.filename,action,fmt,part)
     except Exception as e:
         log.exception('3DPPM emboss generation failed')
+        raise HTTPException(400,str(e) or type(e).__name__) from e
+
+
+def compute_type_tiles(opts,font_data,action,fmt,selected):
+    s=type_tiles.TypeSettings(**opts)
+    font,records,info=type_tiles.layout(s,font_data)
+    record=next((r for r in records if r['code']==selected),records[0])
+    suffix='.3mf' if fmt=='3mf' else '.stl'
+    writer=write_3mf if fmt=='3mf' else write_stl
+    if action=='export-set':
+        with tempfile.NamedTemporaryFile(suffix='.zip',delete=False) as t:
+            path=Path(t.name)
+        try:
+            with tempfile.TemporaryDirectory() as tmp, zipfile.ZipFile(path,'w',zipfile.ZIP_DEFLATED,compresslevel=3) as archive:
+                manifest=dict(info,settings=opts,glyphs=[])
+                for rec in records:
+                    log.info('Type tiles: %s (%dx%d)',rec['code'],rec['cols'],rec['rows'])
+                    V,F=type_tiles.tile_mesh(s,font,rec)
+                    target=Path(tmp)/(type_tiles.filename(rec)+suffix)
+                    writer(target,V,F)
+                    archive.write(target,target.name,compress_type=zipfile.ZIP_STORED if fmt=='3mf' else zipfile.ZIP_DEFLATED)
+                    manifest['glyphs'].append(dict(rec,file=target.name))
+                    target.unlink()
+                    del V,F
+                archive.writestr('manifest.json',json.dumps(manifest,ensure_ascii=False,indent=2))
+                archive.writestr('README.txt','One file per distinct character. See manifest for required quantities. Test socket fit and printing height before production.\n')
+        except BaseException:
+            path.unlink(missing_ok=True)
+            raise
+        return publish_archive(FileResponse(path),filename='3DPPM-type-tiles.zip',route='/type-tiles/download/')
+    x,y,ink,H,bottom=type_tiles.tile(s,font,record)
+    if action=='preview':
+        gray=np.round(255*(1-np.clip((H-s.body)/s.relief,0,1))).astype('uint8')
+        socket=np.round(255*(1-bottom/max(s.socket_depth,.01))).astype('uint8')
+        return dict(info,glyphs=records,selected=record['code'],
+            mask=img64(np.where(ink,0,255).astype('uint8')),heightMap=img64(gray),socketMap=img64(socket),
+            blank=not bool(ink.any()),inkNodes=int(ink.sum()))
+    V,F=mesh(H,x,y,bottom=bottom if s.mounting=='socket' else None)
+    if action=='mesh':
+        return Response(struct.pack('<IIfff',len(V),len(F),float(x[-1]),float(y[-1]),float(V[:,2].max()))
+            +V.astype('<f4',copy=False).tobytes()+F.astype('<u4',copy=False).tobytes(),
+            media_type='application/octet-stream')
+    with tempfile.NamedTemporaryFile(suffix=suffix,delete=False) as t:
+        path=Path(t.name)
+    try:
+        writer(path,V,F)
+    except BaseException:
+        path.unlink(missing_ok=True)
+        raise
+    return FileResponse(path,filename=type_tiles.filename(record)+suffix,media_type='application/octet-stream',
+                        background=BackgroundTask(path.unlink,missing_ok=True))
+
+
+@app.post('/type-tiles/generate')
+async def type_tiles_endpoint(request:Request):
+    try:
+        f=await request.form()
+        opts=json.loads(f['settings'])
+        action=f.get('action','preview'); fmt=f.get('format','stl'); selected=f.get('selected','')
+        if action not in ('preview','mesh','export','export-set') or fmt not in ('stl','3mf'):
+            raise ValueError('Nieznana operacja.')
+        font_data=None
+        upload=f.get('font')
+        if upload and getattr(upload,'filename',None):
+            if Path(upload.filename).suffix.lower() not in ('.ttf','.otf'):
+                raise ValueError('Wybierz font TTF lub OTF.')
+            font_data=await upload.read(20*1024*1024+1)
+            if len(font_data)>20*1024*1024: raise ValueError('Limit fontu: 20 MB.')
+        return await run_in_threadpool(compute_type_tiles,opts,font_data,action,fmt,selected)
+    except Exception as e:
+        log.exception('3DPPM type tile generation failed')
         raise HTTPException(400,str(e) or type(e).__name__) from e
 
 
