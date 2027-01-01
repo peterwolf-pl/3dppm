@@ -86,3 +86,12 @@ The generator uses an 8 mm stud pitch and an outer body dimension of 8N − 0.2 
 Mirrored printing faces all share nominal Z = body + relief. Adaptive supports remain below the face. Spaces generate a blank tile. The archive contains one file per distinct character and a manifest with required quantity, codepoint, tile size, baseline and settings. Print copies according to the manifest. The same 4-million-node limit applies to each tile. Settings persist separately from other modules; uploaded font files must be selected again. Test actual socket fit and type height after curing and assembly, and do not assume resin tiles are qualified for press loading. No affiliation with LEGO.
 
 Dimensions references: Brick Builder's Handbook, Introduction to the LEGO System; LDraw unit conventions (20 LDU per stud pitch, about 8 mm).
+
+
+### Type tile underside options (v0.7.1)
+
+- **Pełny korpus / osobne gniazda** (socket): unchanged solid body with individual circular pockets.
+- **Wydrążony / ścianki i tuleje** (hollow): open shell with perimeter walls and stud-contact ribs, solid inter-stud posts in single-row/column tiles, and open-centred interstitial tubes for tiles at least 2 × 2. Interior cavity depth uses the existing socket-depth setting. The default 3.2 mm body and 1.8 mm cavity leave a 1.4 mm roof; the minimum permitted roof thickness is 0.8 mm. Adjustable nominal wall thickness (1 mm), rib width (0.85 mm), tube wall (0.85 mm), stud clearance diameter (4.9 mm), and entry bevel. The mesh remains closed even though the underside cavity is open to the exterior.
+- **Płaski / do przyklejenia** (flat): solid flat underside.
+
+Hollow is an independent parametric, resin-oriented interpretation of stud/tube coupling, not a dimensionally exact reproduction of an original mould. Some original tile variants have no central post, and the original removal groove is not modelled. References: LDraw file format specification and part models 3069b (1 × 2) and 3068b (2 × 2). The LDraw plate height and pitch are 8 and 20 LDU respectively (nominally 3.2 and 8 mm). The physical clutch fit, roof deflection and resin strength require test prints; use the full-body version where greater rigidity is necessary. A direct underside view is available in the type tile 3D viewer. All underside choices retain identical body dimensions, glyph masks and printing Z.
