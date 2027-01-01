@@ -87,6 +87,8 @@
   document.getElementById('viewReset').onclick=reset;
   document.getElementById('viewTop').onclick=()=>{yaw=0;elev=Math.PI/2;pan=[0,0];schedule()};
   document.getElementById('viewSide').onclick=()=>{yaw=0;elev=0;pan=[0,0];schedule()};
+  const bottomButton=document.getElementById('viewBottom');
+  if(bottomButton)bottomButton.onclick=()=>{yaw=0;elev=-Math.PI/2;pan=[0,0];schedule()};
   document.getElementById('viewInk').onchange=e=>{highlight=e.target.checked;schedule()};
   canvas.addEventListener('webglcontextlost',e=>{e.preventDefault();status.textContent='Utracono kontekst GPU. Odśwież stronę.'});
   new ResizeObserver(schedule).observe(canvas);schedule();
